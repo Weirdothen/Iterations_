@@ -37,6 +37,8 @@ public class CloningSystem : MonoBehaviour
     private void OnDisable()
     {
         if (onLoseTriggered != null) onLoseTriggered.OnEventRaised -= HandleOnLoseTriggered;
+        if (onJumpTriggered != null) onJumpTriggered.OnEventRaised -= RecordPlayerJump;
+        if (GroundedChanged != null) GroundedChanged.OnEventRaised -= RecordPlayerGrounded;
     }
 
     private void HandleOnLoseTriggered()
