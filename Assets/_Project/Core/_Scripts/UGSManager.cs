@@ -26,6 +26,7 @@ namespace Iterations.Core
         public const string PlayerNameKey = "PlayerName";
         public const int MaxNameLength = 8;
         private Task<bool> signInTask;
+        private bool _isSubmittingTutorialName;
 
         private void Awake()
         {
@@ -117,11 +118,14 @@ namespace Iterations.Core
 
         public string GetSavedName() => PlayerPrefs.GetString(PlayerNameKey, "");
 
-        // Call this from GameManager right when the tutorial win panel shows.
+        // Called by UIManager right when the first-time tutorial win panel shows.
         public void ShowTutorialNamePanelIfNeeded()
         {
             if (HasSavedName())
+            {
+                OnboardingPrefs.MarkTutorialCompleted();
                 return;
+            }
 
             if (tutorialNamePanel == null)
             {
@@ -134,18 +138,47 @@ namespace Iterations.Core
 
         // Wire the tutorial panel's Confirm button to this directly in the
         // Inspector - safe, since both live on the same persistent object.
+        // TODO:handle case of putting a name for first time while disconecting. now the player stuck  
         public async void SubmitTutorialName()
         {
+            if (_isSubmittingTutorialName)
+            {
+                return;
+            }
+
             if (tutorialNameInput == null)
             {
                 Debug.LogWarning("SubmitTutorialName called but tutorialNameInput is null.");
                 return;
             }
 
-            bool success = await TrySetPlayerName(tutorialNameInput.text, tutorialErrorText);
+            _isSubmittingTutorialName = true;
 
-            if (success && tutorialNamePanel != null)
-                tutorialNamePanel.SetActive(false);
+            try
+            {
+                bool isNameSaved = await TrySetPlayerName(tutorialNameInput.text, tutorialErrorText);
+
+                if (!isNameSaved)
+                {
+                    return;
+                }
+
+                OnboardingPrefs.MarkTutorialCompleted();
+
+                if (tutorialNamePanel != null)
+                {
+                    tutorialNamePanel.SetActive(false);
+                }
+
+                if (GameManager.Instance != null)
+                {
+                    GameManager.Instance.AdvanceAfterWin();
+                }
+            }
+            finally
+            {
+                _isSubmittingTutorialName = false;
+            }
         }
 
         // Generic entry point any scene-local script can call (e.g. a

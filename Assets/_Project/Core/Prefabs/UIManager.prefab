@@ -4029,18 +4029,6 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: 0}
-        m_TargetAssemblyTypeName: Iterations.Core.GameManager, Assembly-CSharp
-        m_MethodName: AdvanceAfterWin
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
 --- !u!82 &155309594203671120
 AudioSource:
   m_ObjectHideFlags: 0
@@ -4847,6 +4835,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 47bd660d52ab8cf46aeb064bf8ac210e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Iterations.Core.LeaderboardUI
+  errorPanel: {fileID: 0}
   leaderboardPanel: {fileID: 3783944374931626115}
   entriesContainer: {fileID: 7014189112539862021}
   entryPrefab: {fileID: 1327902767067207270, guid: acf25f0f7911e474f9c17677df630b6f, type: 3}
@@ -5834,6 +5823,8 @@ MonoBehaviour:
   allLevelsWinPanel: {fileID: 1455840199248857322}
   creditsPanel: {fileID: 0}
   controlsPanel: {fileID: 0}
+  _tutorialWinPanel: {fileID: 4303264633506639313}
+  _repeatTutorialWinPanel: {fileID: 0}
   retriesText: {fileID: 7973039974180320242}
   retriesLabelFormat: '{0}'
   totalRetriesText: {fileID: 4819245698611518799}
@@ -7522,6 +7513,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 47bd660d52ab8cf46aeb064bf8ac210e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Iterations.Core.LeaderboardUI
+  errorPanel: {fileID: 0}
   leaderboardPanel: {fileID: 5697682896679950294}
   entriesContainer: {fileID: 7202424909021140659}
   entryPrefab: {fileID: 1327902767067207270, guid: acf25f0f7911e474f9c17677df630b6f, type: 3}

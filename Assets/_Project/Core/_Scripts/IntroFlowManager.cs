@@ -1,7 +1,8 @@
-﻿using UnityEngine;
-using UnityEngine.Video;
-using UnityEngine.SceneManagement;
 using System.Collections;
+using Iterations.Core;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.Video;
 
 public class IntroFlowManager : MonoBehaviour
 {
@@ -25,8 +26,7 @@ public class IntroFlowManager : MonoBehaviour
     [SerializeField] private string tutorialSceneName = "TutorialScene";
     [SerializeField] private string mainMenuSceneName = "MainMenuScene";
 
-    [Header("PlayerPrefs")]
-    [SerializeField] private string introWatchedKey = "IntroWatched";
+    
 
     [Header("Startup Delay")]
     [SerializeField] private float startDelay = 0.4f;
@@ -40,7 +40,7 @@ public class IntroFlowManager : MonoBehaviour
     [SerializeField] private float overrunGrace = 2f;
 
     private FlowState currentState;
-    private bool isFirstLaunch;
+    private bool _hasWatchedIntroOnLaunch;
     private bool hasTransitioned;
 
     private VideoPlayer currentPlayer;
@@ -49,7 +49,7 @@ public class IntroFlowManager : MonoBehaviour
 
     private void Awake()
     {
-        isFirstLaunch = PlayerPrefs.GetInt(introWatchedKey, 0) == 0;
+        _hasWatchedIntroOnLaunch = OnboardingPrefs.HasWatchedIntro;
     }
 
     private void Start()
@@ -89,7 +89,10 @@ public class IntroFlowManager : MonoBehaviour
     {
         if (hasTransitioned) return;
         if (currentState != FlowState.PlayingCutscene) return;
-        if (isFirstLaunch && !allowSkipOnFirstLaunch) return;
+        if (!_hasWatchedIntroOnLaunch && !allowSkipOnFirstLaunch)
+        {
+            return;
+        }
 
         if (Input.GetKeyDown(skipKey))
         {
@@ -113,7 +116,7 @@ public class IntroFlowManager : MonoBehaviour
 
         if (skipPromptUI != null)
         {
-            skipPromptUI.SetActive(!isFirstLaunch || allowSkipOnFirstLaunch);
+            skipPromptUI.SetActive(_hasWatchedIntroOnLaunch || allowSkipOnFirstLaunch);
         }
 
         yield return PlayVideoSafely(cutsceneVideoPlayer);
@@ -214,24 +217,22 @@ public class IntroFlowManager : MonoBehaviour
 
     private void FinishFlow()
     {
-        if (hasTransitioned) return;
-        hasTransitioned = true;
-
-        if (isFirstLaunch)
+        if (hasTransitioned)
         {
-            SaveIntroWatchedFlag();
+            return;
+        }
+
+        hasTransitioned = true;
+        OnboardingPrefs.MarkIntroWatched();
+
+        if (OnboardingPrefs.IsFirstTime)
+        {
             SceneManager.LoadScene(tutorialSceneName);
         }
         else
         {
             SceneManager.LoadScene(mainMenuSceneName);
         }
-    }
-
-    private void SaveIntroWatchedFlag()
-    {
-        PlayerPrefs.SetInt(introWatchedKey, 1);
-        PlayerPrefs.Save();
     }
 
     private void OnApplicationQuit()

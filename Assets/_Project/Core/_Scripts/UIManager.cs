@@ -17,6 +17,12 @@ namespace Iterations.UI
         [SerializeField] private GameObject creditsPanel;
         [SerializeField] private GameObject controlsPanel;
 
+        [Header("Tutorial Win UI")]
+        [Tooltip("Shown when winning the tutorial on the first time (attach TutorialWinPanel from GameManager).")]
+        [SerializeField] private GameObject _tutorialWinPanel;
+        [Tooltip("Shown when winning the tutorial after onboarding was already completed. Drag your repeat panel here.")]
+        [SerializeField] private GameObject _repeatTutorialWinPanel;
+
         [Header("Win Panel - Retries Display")]
         [SerializeField] private TMP_Text retriesText;
         [SerializeField] private string retriesLabelFormat = "{0}";
@@ -97,6 +103,11 @@ namespace Iterations.UI
             return sceneName == tutorialSceneName || sceneName == cutsceneSceneName;
         }
 
+        private bool IsTutorialScene()
+        {
+            return SceneManager.GetActiveScene().name == tutorialSceneName;
+        }
+
         private bool IsFinalLevel()
         {
             return SceneManager.GetActiveScene().name == finalLevelSceneName;
@@ -104,17 +115,63 @@ namespace Iterations.UI
 
         private void HandleLevelWonWithRetries(int retries)
         {
+            if (IsTutorialScene())
+            {
+                ShowTutorialWinPanel();
+                return;
+            }
+
             if (IsFinalLevel())
             {
                 ShowAllLevelsWinPanel();
                 return;
             }
 
+            ShowLevelWinPanel(retries);
+        }
+
+        private void ShowTutorialWinPanel()
+        {
+            if (OnboardingPrefs.IsFirstTime)
+            {
+                if (_tutorialWinPanel != null)
+                {
+                    _tutorialWinPanel.SetActive(true);
+                }
+                else
+                {
+                    Debug.LogWarning("[UIManager] _tutorialWinPanel is not assigned.");
+                }
+
+                if (UGSManager.Instance != null)
+                {
+                    UGSManager.Instance.ShowTutorialNamePanelIfNeeded();
+                }
+
+                return;
+            }
+
+            if (_repeatTutorialWinPanel != null)
+            {
+                _repeatTutorialWinPanel.SetActive(true);
+            }
+            else
+            {
+                Debug.LogWarning("[UIManager] _repeatTutorialWinPanel is not assigned.");
+            }
+        }
+
+        private void ShowLevelWinPanel(int retries)
+        {
             if (retriesText != null)
+            {
                 retriesText.text = string.Format(retriesLabelFormat, retries);
+            }
 
             if (winPanel != null)
+            {
                 winPanel.SetActive(true);
+            }
         }
 
         private void HandleAllLevelsComplete()
@@ -187,6 +244,16 @@ namespace Iterations.UI
             if (allLevelsWinPanel != null) allLevelsWinPanel.SetActive(false);
             if (creditsPanel != null) creditsPanel.SetActive(false);
             if (controlsPanel != null) controlsPanel.SetActive(false);
+
+            if (_tutorialWinPanel != null)
+            {
+                _tutorialWinPanel.SetActive(false);
+            }
+
+            if (_repeatTutorialWinPanel != null)
+            {
+                _repeatTutorialWinPanel.SetActive(false);
+            }
         }
     }
 }

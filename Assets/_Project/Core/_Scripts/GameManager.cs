@@ -19,8 +19,6 @@ namespace Iterations.Core
     {
         public static GameManager Instance { get; private set; }
 
-        [SerializeField] private LeaderboardUI levelWinLeaderboard;
-
         [Header("Events - Raised by this manager")]
         [SerializeField] private VoidEventChannelSO onAllLevelsComplete;
         [SerializeField] private IntEventChannelSO onLevelWonWithRetries;
@@ -39,7 +37,7 @@ namespace Iterations.Core
 
         [Header("Tutorial")]
         [SerializeField] private string tutorialSceneName = "TutorialScene";
-        [SerializeField] private GameObject tutorialWinPanel;
+
 
         [Header("Retries")]
         private const string RetriesKeyPrefix = "Retries_";
@@ -138,40 +136,27 @@ namespace Iterations.Core
 
         private async void HandleWinTriggered()
         {
-            if (CurrentState != GameState.Playing) return;
+            if (CurrentState != GameState.Playing)
+            {
+                return;
+            }
 
             CurrentState = GameState.Won;
 
-            ScoreManager.Instance?.StopLevelTimer();
+            if (ScoreManager.Instance != null)
+            {
+                ScoreManager.Instance.StopLevelTimer();
+            }
 
             string currentSceneName = SceneManager.GetActiveScene().name;
             bool isTutorial = currentSceneName == tutorialSceneName;
 
             Time.timeScale = 0f;
-            //AudioListener.pause = true;
 
-            if (isTutorial)
+            if (!isTutorial && OnlineLeaderboardManager.Instance != null)
             {
-                if (tutorialWinPanel != null)
-                {
-                    tutorialWinPanel.SetActive(true);
-                }
-                else
-                {
-                    Debug.LogWarning("HandleWinTriggered: tutorialWinPanel is not assigned.");
-                }
-
-                UGSManager.Instance?.ShowTutorialNamePanelIfNeeded();
-            }
-            else
-            {
-                if (OnlineLeaderboardManager.Instance != null)
-                {
-                    await OnlineLeaderboardManager.Instance.SubmitCurrentLevelScore();
-                    await OnlineLeaderboardManager.Instance.SubmitOverallScoreVersionTwo();
-                }
-
-                levelWinLeaderboard?.ShowLeaderboard();
+                await OnlineLeaderboardManager.Instance.SubmitCurrentLevelScore();
+                await OnlineLeaderboardManager.Instance.SubmitOverallScoreVersionTwo();
             }
 
             SaveRetriesIfBest(currentSceneName, CurrentLevelRetries);
@@ -183,9 +168,14 @@ namespace Iterations.Core
             }
 
             _levelAdvancePending = true;
-            onLevelWonWithRetries?.RaiseEvent(CurrentLevelRetries);
 
-            ProgressionAnalytics.TrackLevelCompleted(currentSceneName, ScoreManager.Instance != null ? ScoreManager.Instance.LastLevelTime : 0f, CurrentLevelRetries);
+            if (onLevelWonWithRetries != null)
+            {
+                onLevelWonWithRetries.RaiseEvent(CurrentLevelRetries);
+            }
+
+            float completionTime = ScoreManager.Instance != null ? ScoreManager.Instance.LastLevelTime : 0f;
+            ProgressionAnalytics.TrackLevelCompleted(currentSceneName, completionTime, CurrentLevelRetries);
         }
 
         public void AdvanceAfterWin()
