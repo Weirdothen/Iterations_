@@ -36,8 +36,37 @@ namespace Iterations.Core
             public List<PendingScore> scores = new List<PendingScore>();
         }
 
+        [Serializable]
+        public class RankUpdateInfo
+        {
+            public string LeaderboardId { get; }
+            public int PreviousRank { get; }
+            public int NewRank { get; }
+            public bool IsRankUp => PreviousRank >= 0 && NewRank >= 0 && NewRank < PreviousRank;
+            public bool HasConsumed { get; private set; }
+
+            public RankUpdateInfo(string leaderboardId, int previousRank, int newRank)
+            {
+                LeaderboardId = leaderboardId;
+                PreviousRank = previousRank;
+                NewRank = newRank;
+            }
+
+            public void MarkConsumed()
+            {
+                HasConsumed = true;
+            }
+        }
+
+        private readonly Dictionary<string, int> _cachedPreSubmitRanks = new Dictionary<string, int>();
+        private readonly Dictionary<string, RankUpdateInfo> _latestRankUpdates = new Dictionary<string, RankUpdateInfo>();
+
+        private Task _activeFlushTask;
         private bool isFlushingScores;
         private bool wasInternetAvailable;
+
+        public string CurrentLevelLeaderboardId => GetLeaderboardId(SceneManager.GetActiveScene().name);
+        public string OverallLeaderboardKey => OverallLeaderboardId;
 
 
         private void Awake()
@@ -52,10 +81,38 @@ namespace Iterations.Core
             DontDestroyOnLoad(gameObject);
         }
 
+        private void OnEnable()
+        {
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+        }
+
+        private void OnDisable()
+        {
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+        }
+
         private void Start()
         {
             wasInternetAvailable =
                 Application.internetReachability != NetworkReachability.NotReachable;
+
+            PrefetchRankForScene(SceneManager.GetActiveScene().name);
+        }
+
+        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            PrefetchRankForScene(scene.name);
+        }
+
+        private void PrefetchRankForScene(string sceneName)
+        {
+            string leaderboardId = GetLeaderboardId(sceneName);
+            if (string.IsNullOrEmpty(leaderboardId))
+            {
+                return;
+            }
+
+            _ = CachePreSubmitRankIfNeededAsync(leaderboardId, forceRefresh: true);
         }
 
         // =========================
@@ -88,6 +145,8 @@ namespace Iterations.Core
             int retries = ScoreManager.Instance.GetBestRetries(sceneName);
 
             int score = Mathf.RoundToInt(bestTime * 1000f);
+
+            await CachePreSubmitRankIfNeededAsync(leaderboardId, forceRefresh: false);
 
             await SubmitScore(
                 leaderboardId,
@@ -165,7 +224,84 @@ namespace Iterations.Core
             float overallTime = sm.GetOverallScore();   // sum of all 12 best times
             int retries = sm.GetOverallRetries();       // sum of retries from those best runs
 
+            await CachePreSubmitRankIfNeededAsync(OverallLeaderboardId, forceRefresh: false);
+
             await SubmitScore(OverallLeaderboardId, Mathf.RoundToInt(overallTime * 1000f), retries);
+        }
+
+        public RankUpdateInfo GetPendingRankUpdate(string leaderboardId)
+        {
+            if (string.IsNullOrEmpty(leaderboardId))
+            {
+                return null;
+            }
+
+            return _latestRankUpdates.TryGetValue(leaderboardId, out RankUpdateInfo info) ? info : null;
+        }
+
+        public void MarkRankUpdateConsumed(string leaderboardId)
+        {
+            if (string.IsNullOrEmpty(leaderboardId))
+            {
+                return;
+            }
+
+            if (_latestRankUpdates.TryGetValue(leaderboardId, out RankUpdateInfo info))
+            {
+                info.MarkConsumed();
+            }
+        }
+
+        public async Task<LeaderboardEntry> TryGetPlayerEntry(string leaderboardId)
+        {
+            if (string.IsNullOrEmpty(leaderboardId) ||
+                Application.internetReachability == NetworkReachability.NotReachable ||
+                UGSManager.Instance == null ||
+                !UGSManager.Instance.IsSignedIn)
+            {
+                return null;
+            }
+
+            try
+            {
+                return await LeaderboardsService.Instance.GetPlayerScoreAsync(leaderboardId);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private async Task CachePreSubmitRankIfNeededAsync(string leaderboardId, bool forceRefresh)
+        {
+            if (string.IsNullOrEmpty(leaderboardId))
+            {
+                return;
+            }
+
+            if (!forceRefresh && _cachedPreSubmitRanks.ContainsKey(leaderboardId))
+            {
+                return;
+            }
+
+            if (Application.internetReachability == NetworkReachability.NotReachable ||
+                UGSManager.Instance == null ||
+                !UGSManager.Instance.IsSignedIn)
+            {
+                return;
+            }
+
+            try
+            {
+                LeaderboardEntry existingEntry =
+                    await LeaderboardsService.Instance.GetPlayerScoreAsync(leaderboardId);
+
+                _cachedPreSubmitRanks[leaderboardId] = existingEntry != null ? existingEntry.Rank : -1;
+            }
+            catch
+            {
+                _cachedPreSubmitRanks[leaderboardId] = -1;
+            }
         }
 
         // =========================
@@ -192,6 +328,45 @@ namespace Iterations.Core
         public async Task<LeaderboardScoresPage> GetOverallLeaderboard()
         {
             return await GetLeaderboard(OverallLeaderboardId);
+        }
+
+        public string GetLeaderboardIdForLevel(string levelSceneName)
+        {
+            return GetLeaderboardId(levelSceneName);
+        }
+
+        public bool HasLevelLeaderboard(string levelSceneName)
+        {
+            return !string.IsNullOrEmpty(GetLeaderboardId(levelSceneName));
+        }
+
+        public async Task<LeaderboardScoresPage> GetLevelLeaderboard(string levelSceneName)
+        {
+            string leaderboardId = GetLeaderboardId(levelSceneName);
+            if (string.IsNullOrEmpty(leaderboardId))
+            {
+                Debug.LogWarning(
+                    $"[LeaderboardManager] No leaderboard configured for {levelSceneName}"
+                );
+
+                return null;
+            }
+
+            if (Application.internetReachability == NetworkReachability.NotReachable)
+            {
+                return null;
+            }
+
+            if (UGSManager.Instance != null && !UGSManager.Instance.IsSignedIn)
+            {
+                bool signedIn = await UGSManager.Instance.EnsureSignedInAsync();
+                if (!signedIn)
+                {
+                    return null;
+                }
+            }
+
+            return await GetLeaderboard(leaderboardId);
         }
 
         public async Task<LeaderboardScoresPage> GetLeaderboard(
@@ -327,10 +502,10 @@ namespace Iterations.Core
         }
 
 
-        private Task SubmitScore(
-     string leaderboardId,
-     int score,
-     int retries)
+        private async Task SubmitScore(
+            string leaderboardId,
+            int score,
+            int retries)
         {
             var pendingScores = LoadPendingScores();
 
@@ -343,25 +518,34 @@ namespace Iterations.Core
 
             SavePendingScores(pendingScores);
 
-            RetryPendingScores();
-
-            return Task.CompletedTask;
+            await FlushPendingScoresAsync();
         }
 
         public void RetryPendingScores()
         {
+            _ = FlushPendingScoresAsync();
+        }
+
+        private Task FlushPendingScoresAsync()
+        {
+            if (_activeFlushTask != null && !_activeFlushTask.IsCompleted)
+            {
+                return _activeFlushTask;
+            }
+
             if (isFlushingScores)
-                return;
+                return Task.CompletedTask;
 
             if (Application.internetReachability ==
                 NetworkReachability.NotReachable)
-                return;
+                return Task.CompletedTask;
 
             if (UGSManager.Instance == null ||
                 !UGSManager.Instance.IsSignedIn)
-                return;
+                return Task.CompletedTask;
 
-            _ = FlushPendingScores();
+            _activeFlushTask = FlushPendingScores();
+            return _activeFlushTask;
         }
 
         private async Task FlushPendingScores()
@@ -422,7 +606,7 @@ namespace Iterations.Core
                     retries = pending.retries
                 };
 
-                await LeaderboardsService.Instance.AddPlayerScoreAsync(
+                LeaderboardEntry updatedEntry = await LeaderboardsService.Instance.AddPlayerScoreAsync(
                     pending.leaderboardId,
                     pending.score,
                     new AddPlayerScoreOptions
@@ -431,9 +615,25 @@ namespace Iterations.Core
                     }
                 );
 
+                int previousRank = _cachedPreSubmitRanks.TryGetValue(pending.leaderboardId, out int cachedRank)
+                    ? cachedRank
+                    : -1;
+                int newRank = updatedEntry != null ? updatedEntry.Rank : -1;
+
+                _latestRankUpdates[pending.leaderboardId] = new RankUpdateInfo(
+                    pending.leaderboardId,
+                    previousRank,
+                    newRank
+                );
+
+                if (newRank >= 0)
+                {
+                    _cachedPreSubmitRanks[pending.leaderboardId] = newRank;
+                }
+
                 Debug.Log(
                     $"[LeaderboardManager] Uploaded pending score: " +
-                    $"{pending.leaderboardId} | {pending.score}"
+                    $"{pending.leaderboardId} | {pending.score} | Rank: {previousRank} -> {newRank}"
                 );
 
                 return true;
@@ -454,6 +654,11 @@ namespace Iterations.Core
 
         private string GetLeaderboardId(string sceneName)
         {
+            if (string.IsNullOrEmpty(sceneName))
+            {
+                return null;
+            }
+
             // Your leaderboard IDs should match these.
 
             if (sceneName.StartsWith("Level_"))

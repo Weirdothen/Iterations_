@@ -37,6 +37,8 @@ namespace Iterations.Core
         public float CurrentTime => currentTime;
 
         public bool LastRunWasNewBest { get; private set; }
+        public float PreviousBestTime { get; private set; } = -1f;
+        public bool HadPreviousBest { get; private set; }
 
         public float BestTimeForCurrentLevel
         {
@@ -118,6 +120,8 @@ namespace Iterations.Core
                 isTiming = false;
                 currentTime = 0f;
                 LastRunWasNewBest = false;
+                PreviousBestTime = -1f;
+                HadPreviousBest = false;
 
                 DebugLog("Main Menu detected. Timer stopped.");
                 return;
@@ -131,6 +135,8 @@ namespace Iterations.Core
             currentTime = 0f;
             isTiming = true;
             LastRunWasNewBest = false;
+            PreviousBestTime = -1f;
+            HadPreviousBest = false;
             nextDebugTime = debugTimerInterval;
 
             string sceneName = SceneManager.GetActiveScene().name;
@@ -239,6 +245,8 @@ namespace Iterations.Core
                 PlayerPrefs.SetInt(retriesKey, retries);
                 PlayerPrefs.Save();
 
+                HadPreviousBest = false;
+                PreviousBestTime = -1f;
                 LastRunWasNewBest = true;
 
                 Debug.Log(
@@ -253,6 +261,9 @@ namespace Iterations.Core
 
             float oldBestTime = PlayerPrefs.GetFloat(timeKey);
             int oldBestRetries = PlayerPrefs.GetInt(retriesKey, 0);
+
+            HadPreviousBest = true;
+            PreviousBestTime = oldBestTime;
 
             if (time < oldBestTime)
             {
@@ -346,9 +357,19 @@ namespace Iterations.Core
             if (time < 0f)
                 return "--:--:---";
 
-            int minutes = Mathf.FloorToInt(time / 60f);
-            int seconds = Mathf.FloorToInt(time % 60f);
-            int milliseconds = Mathf.FloorToInt((time % 1f) * 1000f);
+            return FormatMilliseconds(Mathf.RoundToInt(time * 1000f));
+        }
+
+        public static string FormatMilliseconds(int totalMilliseconds)
+        {
+            if (totalMilliseconds < 0)
+            {
+                return "--:--:---";
+            }
+
+            int minutes = totalMilliseconds / 60000;
+            int seconds = (totalMilliseconds / 1000) % 60;
+            int milliseconds = totalMilliseconds % 1000;
 
             return $"{minutes:00}:{seconds:00}:{milliseconds:000}";
         }

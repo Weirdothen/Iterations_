@@ -15,6 +15,11 @@ namespace Iterations.Core
 
         public bool IsSignedIn { get; private set; }
 
+        public string PlayerId =>
+            AuthenticationService.Instance != null && AuthenticationService.Instance.IsSignedIn
+                ? AuthenticationService.Instance.PlayerId
+                : string.Empty;
+
         [Header("Tutorial Name Setup")]
         [Tooltip("This panel must be a child of the same persistent object UGSManager lives on (e.g. UI Manager), so it survives scene loads with UGSManager and this reference stays valid.")]
         [SerializeField] private GameObject tutorialNamePanel;

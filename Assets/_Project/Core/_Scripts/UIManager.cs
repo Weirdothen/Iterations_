@@ -23,14 +23,17 @@ namespace Iterations.UI
         [Tooltip("Shown when winning the tutorial after onboarding was already completed. Drag your repeat panel here.")]
         [SerializeField] private GameObject _repeatTutorialWinPanel;
 
-        [Header("Win Panel - Retries Display")]
+        [Header("Win Panel - Retries & Time Display")]
         [SerializeField] private TMP_Text retriesText;
+        [SerializeField] private TMP_Text levelTimeText;
         [SerializeField] private string retriesLabelFormat = "{0}";
+        [SerializeField] private HighScoreCelebrationUI levelCelebrationUI;
 
         [Header("All Levels Win - Total Retries")]
         [SerializeField] private TMP_Text totalRetriesText;
 
         [SerializeField] private TMP_Text totalSuccessfulTimeText;
+        [SerializeField] private HighScoreCelebrationUI allLevelsCelebrationUI;
 
         [Header("Scene Names")]
         [SerializeField] private string tutorialSceneName = "TutorialScene";
@@ -168,9 +171,21 @@ namespace Iterations.UI
                 retriesText.text = string.Format(retriesLabelFormat, retries);
             }
 
+            float finalTime = ScoreManager.Instance != null ? ScoreManager.Instance.LastLevelTime : 0f;
+            bool isNewBest = ScoreManager.Instance != null && ScoreManager.Instance.LastRunWasNewBest;
+
             if (winPanel != null)
             {
                 winPanel.SetActive(true);
+            }
+
+            if (levelCelebrationUI != null)
+            {
+                levelCelebrationUI.Play(finalTime, isNewBest);
+            }
+            else if (levelTimeText != null)
+            {
+                levelTimeText.text = ScoreManager.FormatMilliseconds(Mathf.RoundToInt(finalTime * 1000f));
             }
         }
 
@@ -197,6 +212,14 @@ namespace Iterations.UI
 
             if (allLevelsWinPanel != null)
                 allLevelsWinPanel.SetActive(true);
+
+            if (allLevelsCelebrationUI != null && ScoreManager.Instance != null)
+            {
+                allLevelsCelebrationUI.Play(
+                    ScoreManager.Instance.TotalSuccessfulRunTime,
+                    ScoreManager.Instance.LastRunWasNewBest
+                );
+            }
         }
 
         private void HandlePauseRequested()
