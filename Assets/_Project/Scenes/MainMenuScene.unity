@@ -951,6 +951,10 @@ PrefabInstance:
       propertyPath: errorPanel
       value: 
       objectReference: {fileID: 493658186}
+    - target: {fileID: 8222916693830453501, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 728987735}
     - target: {fileID: 8485097686763460676, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
