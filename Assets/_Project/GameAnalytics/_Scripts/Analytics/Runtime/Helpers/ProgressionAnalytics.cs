@@ -25,7 +25,7 @@ namespace KajoGames.CopyPaste.Analytics.Helpers
             GameAnalyticsManager.TrackProgression(GAProgressionStatus.Start, DefaultProgressionTier1, levelName, null, null, fields);
 
             // Parallel Design Event for dashboard aggregation
-            GameAnalyticsManager.Event(AnalyticsEventCategory.Progression, "level_start", levelName, attemptNumber, fields);
+            GameAnalyticsManager.Event(AnalyticsEventCategory.Progression, "level_started", levelName, attemptNumber, fields);
         }
 
         /// <summary>
@@ -44,7 +44,7 @@ namespace KajoGames.CopyPaste.Analytics.Helpers
             GameAnalyticsManager.TrackProgression(GAProgressionStatus.Complete, DefaultProgressionTier1, levelName, null, score, fields);
 
             // Parallel Design Event with time taken as numeric value
-            GameAnalyticsManager.Event(AnalyticsEventCategory.Progression, "level_complete", levelName, timeSeconds, fields);
+            GameAnalyticsManager.Event(AnalyticsEventCategory.Progression, "level_completed", levelName, timeSeconds, fields);
         }
 
         /// <summary>

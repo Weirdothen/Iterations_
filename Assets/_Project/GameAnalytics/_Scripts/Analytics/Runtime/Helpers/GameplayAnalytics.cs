@@ -124,7 +124,7 @@ namespace KajoGames.CopyPaste.Analytics.Helpers
         /// </summary>
         public static void TrackLevelRestart(string levelName, int retryCount)
         {
-            GameAnalyticsManager.Event(AnalyticsEventCategory.Gameplay, "level_restart", levelName, retryCount);
+            GameAnalyticsManager.Event(AnalyticsEventCategory.Gameplay, "level_retry", levelName, retryCount);
         }
 
         #endregion
