@@ -923,10 +923,10 @@ Camera:
   m_LensShift: {x: 0, y: 0}
   m_NormalizedViewPortRect:
     serializedVersion: 2
-    x: 0.64168936
+    x: 0.9791667
     y: 0
-    width: 0.71389645
-    height: 1.4086021
+    width: 0.92424244
+    height: 1.2323232
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 60
@@ -1919,6 +1919,10 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: -39
       objectReference: {fileID: 0}
+    - target: {fileID: 3247995157092495534, guid: 54b2385406de97a40b269895e53e864f, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6246315210210894659, guid: 54b2385406de97a40b269895e53e864f, type: 3}
       propertyPath: text
       value: "\u0645\u0633\u062A\u0648\u0649: 3"
@@ -1946,7 +1950,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 945788139196220046, guid: 54b2385406de97a40b269895e53e864f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 814697582}
   m_SourcePrefab: {fileID: 100100000, guid: 54b2385406de97a40b269895e53e864f, type: 3}
 --- !u!114 &814697580 stripped
 MonoBehaviour:
@@ -1959,6 +1966,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+--- !u!1 &814697581 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 945788139196220046, guid: 54b2385406de97a40b269895e53e864f, type: 3}
+  m_PrefabInstance: {fileID: 814697579}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &814697582
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 814697581}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42677c87d9215504190bff9623126a22, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Iterations.Localization.LocalizedText
+  key: hud.level
+  args:
+  - 3
 --- !u!1001 &836792350
 PrefabInstance:
   m_ObjectHideFlags: 0

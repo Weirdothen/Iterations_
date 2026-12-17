@@ -67,7 +67,7 @@ namespace Iterations.Core
         private static string StripNameSuffix(string playerName)
         {
             if (string.IsNullOrEmpty(playerName))
-                return "Unknown";
+                return Iterations.Localization.Loc.Get("lb.unknown");
 
             // Removes a trailing "#" followed by digits, e.g. "Sam#123456" -> "Sam"
             return Regex.Replace(playerName, @"#\d+$", "");
