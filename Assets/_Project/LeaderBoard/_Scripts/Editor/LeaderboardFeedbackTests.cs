@@ -53,7 +53,6 @@ namespace Iterations.Core
                 Assert.IsNotNull(sr, "LeaderboardUI must reference ScrollRect.");
                 Assert.IsNotNull(sr.content, "ScrollRect must reference Content.");
                 Assert.IsNotNull(sr.content.GetComponent<ContentSizeFitter>(), "Content must have ContentSizeFitter.");
-                Assert.IsNotNull(GetField<RectTransform>(lb, "rankUpBanner"), "LeaderboardUI must reference rankUpBanner.");
             }
 
             LeaderboardUI menuLb = panelPrefab.GetComponentInChildren<LeaderboardUI>(true);
@@ -106,6 +105,79 @@ namespace Iterations.Core
 
             float shortList = LeaderboardUI.CalculateNormalizedScrollForTopDistance(250f, 400f, 600f);
             Assert.AreEqual(1f, shortList, 0.001f);
+        }
+
+        [Test]
+        public void RankUpInstantScroll_KeepsOldAndNewVisibleWhenTheyFitAndKeepsOldVisibleWhenFar()
+        {
+            const float contentHeight = 2400f;
+            const float viewportHeight = 600f;
+            const float rowHeight = 94f;
+            const float scrollable = contentHeight - viewportHeight;
+
+            // Nearby climb: both old (1200) and new (900) fit in 600px viewport.
+            float nearbyNorm = LeaderboardUI.CalculateRankUpNormalizedScroll(1200f, 900f, rowHeight, contentHeight, viewportHeight);
+            float nearbyTopOffset = (1f - nearbyNorm) * scrollable;
+            Assert.LessOrEqual(nearbyTopOffset, 900f - (rowHeight * 0.5f) + 0.5f, "New rank should be inside viewport.");
+            Assert.GreaterOrEqual(nearbyTopOffset + viewportHeight, 1200f + (rowHeight * 0.5f) - 0.5f, "Old rank should be inside viewport.");
+
+            // Far climb: old rank (2100) is far outside initial top viewport [0..600], new rank is 200.
+            float farNorm = LeaderboardUI.CalculateRankUpNormalizedScroll(2100f, 200f, rowHeight, contentHeight, viewportHeight);
+            float farTopOffset = (1f - farNorm) * scrollable;
+            Assert.LessOrEqual(farTopOffset, 2100f - (rowHeight * 0.5f) + 0.5f, "Old rank top should be inside viewport.");
+            Assert.GreaterOrEqual(farTopOffset + viewportHeight, 2100f + (rowHeight * 0.5f) - 0.5f, "Old rank bottom should be inside viewport.");
+
+            // Short list: fits completely in viewport.
+            float shortNorm = LeaderboardUI.CalculateRankUpNormalizedScroll(320f, 120f, rowHeight, 450f, viewportHeight);
+            Assert.AreEqual(1f, shortNorm, 0.001f);
+        }
+
+        [Test]
+        public void RankUpFollowScroll_FollowsUpwardWithoutEverExitingViewportOrScrollingDown()
+        {
+            const float contentHeight = 4000f;
+            const float viewportHeight = 600f;
+            const float rowHeight = 94f;
+            const float scrollable = contentHeight - viewportHeight;
+            const float oldDist = 3800f;
+            const float newDist = 190f;
+
+            float norm = LeaderboardUI.CalculateRankUpNormalizedScroll(oldDist, newDist, rowHeight, contentHeight, viewportHeight);
+            float initialNorm = norm;
+            bool stayedInitialBeforeSafeZone = false;
+            bool scrolledUpwardInSync = false;
+
+            const int steps = 60;
+            for (int step = 0; step <= steps; step++)
+            {
+                float t = (float)step / steps;
+                float eased = t < 0.5f
+                    ? 4f * t * t * t
+                    : 1f - Mathf.Pow(-2f * t + 2f, 3f) / 2f;
+
+                float currentRow = Mathf.LerpUnclamped(oldDist, newDist, eased);
+                float nextNorm = LeaderboardUI.CalculateRankUpFollowNormalizedScroll(norm, currentRow, rowHeight, contentHeight, viewportHeight);
+
+                Assert.GreaterOrEqual(nextNorm, norm - 0.0001f, $"Scroll moved downward at step {step}.");
+                norm = nextNorm;
+
+                if (step > 0 && step < 10 && Mathf.Approximately(norm, initialNorm))
+                {
+                    stayedInitialBeforeSafeZone = true;
+                }
+
+                if (norm > initialNorm + 0.05f)
+                {
+                    scrolledUpwardInSync = true;
+                }
+
+                float topOffset = (1f - norm) * scrollable;
+                Assert.LessOrEqual(topOffset, currentRow - (rowHeight * 0.5f) + 0.5f, $"Row top exited viewport at step {step}.");
+                Assert.GreaterOrEqual(topOffset + viewportHeight, currentRow + (rowHeight * 0.5f) - 0.5f, $"Row bottom exited viewport at step {step}.");
+            }
+
+            Assert.IsTrue(stayedInitialBeforeSafeZone, "Row should visibly climb before follow scroll engages.");
+            Assert.IsTrue(scrolledUpwardInSync, "ScrollRect should scroll upward with the climbing row on long climbs.");
         }
 
         [Test]

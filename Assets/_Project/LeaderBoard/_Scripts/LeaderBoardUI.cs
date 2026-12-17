@@ -14,7 +14,8 @@ namespace Iterations.Core
     {
         //TODO(Menna: Follow C# Guide)
 
-        private const int NEARBY_RANK_SPAN = 6;
+        private const float RANK_UP_BOTTOM_MARGIN = 16f;
+        private const float RANK_UP_FOLLOW_TOP_PADDING = 24f;
 
         [Header("Error Message")]
         [SerializeField] private GameObject errorPanel;
@@ -28,9 +29,6 @@ namespace Iterations.Core
 
         [Header("Scroll & Rank-Up Animation")]
         [SerializeField] private ScrollRect scrollRect;
-        [SerializeField] private RectTransform rankUpBanner;
-        [SerializeField] private UniText rankUpBannerText;
-        [SerializeField] private string rankUpBannerFormat = "RANK UP!  #{0} \u2192 #{1}";
         [SerializeField] private float autoScrollDuration = 0.65f;
         [SerializeField] private float rankUpMoveDuration = 0.95f;
         [SerializeField] private Ease scrollEase = Ease.InOutCubic;
@@ -44,7 +42,6 @@ namespace Iterations.Core
         private Tween _scrollTween;
         private VerticalLayoutGroup _verticalLayoutGroup;
         private ContentSizeFitter _contentSizeFitter;
-        private CanvasGroup _rankUpBannerCanvasGroup;
         private CanvasGroup _panelCanvasGroup;
         private bool _isAnimatingRankUp;
         private int _activeRankUpPlayerIndex = -1;
@@ -57,7 +54,6 @@ namespace Iterations.Core
                 errorPanel.SetActive(false);
 
             EnsureScrollLayoutSetup();
-            HideRankUpBannerImmediate();
         }
 
         private void OnEnable()
@@ -280,6 +276,64 @@ namespace Iterations.Core
             return Mathf.Clamp01(1f - (desiredTopOffset / scrollableHeight));
         }
 
+        public static float CalculateRankUpNormalizedScroll(
+            float oldDistanceFromTop,
+            float newDistanceFromTop,
+            float rowHeight,
+            float contentHeight,
+            float viewportHeight)
+        {
+            float scrollableHeight = contentHeight - viewportHeight;
+            if (scrollableHeight <= 0.5f)
+            {
+                return 1f;
+            }
+
+            float halfRow = rowHeight * 0.5f;
+            float spanNeeded = Mathf.Abs(oldDistanceFromTop - newDistanceFromTop) + rowHeight;
+
+            float desiredTopOffset;
+            if (spanNeeded <= viewportHeight)
+            {
+                float midDistanceFromTop = (oldDistanceFromTop + newDistanceFromTop) * 0.5f;
+                desiredTopOffset = midDistanceFromTop - (viewportHeight * 0.5f);
+            }
+            else
+            {
+                desiredTopOffset = (oldDistanceFromTop + halfRow + RANK_UP_BOTTOM_MARGIN) - viewportHeight;
+            }
+
+            desiredTopOffset = Mathf.Clamp(desiredTopOffset, 0f, scrollableHeight);
+            return Mathf.Clamp01(1f - (desiredTopOffset / scrollableHeight));
+        }
+
+        public static float CalculateRankUpFollowNormalizedScroll(
+            float currentNormalizedY,
+            float currentRowCenterFromTop,
+            float rowHeight,
+            float contentHeight,
+            float viewportHeight)
+        {
+            float scrollableHeight = contentHeight - viewportHeight;
+            if (scrollableHeight <= 0.5f)
+            {
+                return 1f;
+            }
+
+            float currentTopOffset = (1f - Mathf.Clamp01(currentNormalizedY)) * scrollableHeight;
+            float safeTopMargin = Mathf.Min(
+                viewportHeight * 0.28f,
+                rowHeight + RANK_UP_FOLLOW_TOP_PADDING
+            );
+
+            float rowTopFromContentTop = currentRowCenterFromTop - (rowHeight * 0.5f);
+            float desiredTopOffset = rowTopFromContentTop - safeTopMargin;
+            float nextTopOffset = Mathf.Min(currentTopOffset, Mathf.Max(0f, desiredTopOffset));
+            nextTopOffset = Mathf.Clamp(nextTopOffset, 0f, scrollableHeight);
+
+            return Mathf.Clamp01(1f - (nextTopOffset / scrollableHeight));
+        }
+
         private void ShowError(string message)
         {
             if (errorPanel != null)
@@ -339,11 +393,10 @@ namespace Iterations.Core
             yield return null;
             ForceRebuildContentLayout();
 
-            // Wait if an intro animator is still fading the leaderboard in.
-            yield return WaitForPanelVisibilityRoutine();
-
             if (playerRow == null || playerIndex < 0)
             {
+                yield return WaitForPanelVisibilityRoutine();
+
                 if (scrollRect != null)
                 {
                     scrollRect.verticalNormalizedPosition = 1f;
@@ -379,6 +432,7 @@ namespace Iterations.Core
             }
             else
             {
+                yield return WaitForPanelVisibilityRoutine();
                 yield return SmoothScrollToRowRoutine(playerRow.transform as RectTransform, autoScrollDuration);
             }
 
@@ -481,25 +535,20 @@ namespace Iterations.Core
                 ? finalPositions[startVisualIndex]
                 : finalPositions[playerIndex] - new Vector2(0f, rowStep);
 
-            float targetScrollY = CalculateNormalizedScrollTarget(playerRect);
-            float startScrollY = scrollRect != null
-                ? CalculateNormalizedScrollTarget(rowRects[startVisualIndex])
-                : 1f;
+            // Instantly position the ScrollRect before the animation so the old rank is already visible.
+            PositionScrollForRankUpImmediate(
+                playerRect,
+                startPosition,
+                finalPositions[playerIndex],
+                rowStep,
+                out float oldDistanceFromTop,
+                out float newDistanceFromTop,
+                out float followRowHeight,
+                out float contentHeight,
+                out float viewportHeight
+            );
 
-            // If start and destination are far apart, scroll smoothly to the starting rank first.
-            if (scrollRect != null && Mathf.Abs(startVisualIndex - playerIndex) > NEARBY_RANK_SPAN)
-            {
-                yield return SmoothScrollToRowRoutine(rowRects[startVisualIndex], autoScrollDuration * 0.7f);
-                startScrollY = scrollRect.verticalNormalizedPosition;
-            }
-            else if (scrollRect != null)
-            {
-                startScrollY = scrollRect.verticalNormalizedPosition;
-            }
-
-            ShowRankUpBanner(previousRank, newRank);
-
-            // Pause layout components cleanly while animating row positions.
+            // Pause layout components cleanly and place the player at their previous rank immediately.
             _isAnimatingRankUp = true;
             _activeRankUpPlayerIndex = playerIndex;
 
@@ -526,6 +575,10 @@ namespace Iterations.Core
             playerRect.SetAsLastSibling();
             playerRow.SetDisplayRank(previousRank);
 
+            // Wait for any panel intro fade, then hold briefly so the old position registers before moving.
+            yield return WaitForPanelVisibilityRoutine();
+            yield return new WaitForSecondsRealtime(0.18f);
+
             Vector3 baseScale = playerRect.localScale;
             Vector3 liftedScale = baseScale * 1.05f;
             playerRect.DOScale(liftedScale, 0.18f)
@@ -533,9 +586,10 @@ namespace Iterations.Core
                 .SetUpdate(true)
                 .SetTarget(this);
 
-            float moveDuration = Mathf.Max(0.25f, rankUpMoveDuration);
-            float elapsed = 0f;
             int totalOvertaken = Mathf.Max(1, startVisualIndex - playerIndex);
+            float extraClimbDuration = Mathf.Clamp(Mathf.Max(0, totalOvertaken - 6) * 0.025f, 0f, 0.55f);
+            float moveDuration = Mathf.Max(0.25f, rankUpMoveDuration) + extraClimbDuration;
+            float elapsed = 0f;
 
             while (elapsed < moveDuration)
             {
@@ -565,95 +619,118 @@ namespace Iterations.Core
                     rowRects[i].anchoredPosition = Vector2.Lerp(finalPositions[i - 1], finalPositions[i], smoothLocal);
                 }
 
-                if (scrollRect != null)
+                // Smoothly follow the climbing row upward once it enters the Viewport's upper safe area.
+                if (scrollRect != null && contentHeight - viewportHeight > 0.5f)
                 {
-                    scrollRect.verticalNormalizedPosition = Mathf.Lerp(startScrollY, targetScrollY, eased);
+                    float currentRowFromTop = Mathf.LerpUnclamped(oldDistanceFromTop, newDistanceFromTop, eased);
+                    float nextNormalizedY = CalculateRankUpFollowNormalizedScroll(
+                        scrollRect.verticalNormalizedPosition,
+                        currentRowFromTop,
+                        followRowHeight,
+                        contentHeight,
+                        viewportHeight
+                    );
+
+                    if (nextNormalizedY > scrollRect.verticalNormalizedPosition)
+                    {
+                        scrollRect.verticalNormalizedPosition = nextNormalizedY;
+                    }
                 }
 
                 yield return null;
             }
 
             playerRect.localScale = baseScale;
+            Vector2 preservedContentPos = scrollRect != null && scrollRect.content != null
+                ? scrollRect.content.anchoredPosition
+                : Vector2.zero;
             RestoreLayoutAfterRankUp(playerIndex);
+            if (scrollRect != null && scrollRect.content != null)
+            {
+                scrollRect.content.anchoredPosition = preservedContentPos;
+            }
+
             playerRow.SetDisplayRank(newRank);
             playerRow.PlayRankUpLandingEffect();
 
             yield return new WaitForSecondsRealtime(1.5f);
-            HideRankUpBannerAnimated();
         }
 
-        private void ShowRankUpBanner(int previousRank, int newRank)
+        private void PositionScrollForRankUpImmediate(
+            RectTransform playerRect,
+            Vector2 oldAnchoredPosition,
+            Vector2 newAnchoredPosition,
+            float rowStep,
+            out float oldDistanceFromTop,
+            out float newDistanceFromTop,
+            out float rowHeight,
+            out float contentHeight,
+            out float viewportHeight)
         {
-            if (rankUpBanner == null)
+            oldDistanceFromTop = 0f;
+            newDistanceFromTop = 0f;
+            rowHeight = rowStep;
+            contentHeight = 0f;
+            viewportHeight = 0f;
+
+            if (scrollRect == null || scrollRect.content == null || playerRect == null)
             {
                 return;
             }
 
-            if (rankUpBannerText != null)
-            {
-                rankUpBannerText.Text = string.Format(rankUpBannerFormat, previousRank + 1, newRank + 1);
-            }
+            RectTransform content = scrollRect.content;
+            RectTransform viewport = scrollRect.viewport != null
+                ? scrollRect.viewport
+                : scrollRect.GetComponent<RectTransform>();
 
-            if (_rankUpBannerCanvasGroup == null)
-            {
-                _rankUpBannerCanvasGroup = rankUpBanner.GetComponent<CanvasGroup>();
-                if (_rankUpBannerCanvasGroup == null)
-                {
-                    _rankUpBannerCanvasGroup = rankUpBanner.gameObject.AddComponent<CanvasGroup>();
-                }
-            }
-
-            rankUpBanner.gameObject.SetActive(true);
-            rankUpBanner.localScale = Vector3.one * 0.65f;
-            _rankUpBannerCanvasGroup.alpha = 0f;
-
-            _rankUpBannerCanvasGroup.DOFade(1f, 0.22f)
-                .SetEase(Ease.OutQuad)
-                .SetUpdate(true)
-                .SetTarget(this);
-
-            rankUpBanner.DOScale(Vector3.one, 0.34f)
-                .SetEase(Ease.OutBack)
-                .SetUpdate(true)
-                .SetTarget(this);
-        }
-
-        private void HideRankUpBannerAnimated()
-        {
-            if (rankUpBanner == null || !rankUpBanner.gameObject.activeSelf)
+            if (viewport == null)
             {
                 return;
             }
 
-            if (_rankUpBannerCanvasGroup != null)
+            contentHeight = content.rect.height;
+            viewportHeight = viewport.rect.height;
+            rowHeight = playerRect.rect.height > 1f ? playerRect.rect.height : rowStep;
+
+            // Compute old and new row center distances from Content top using their local Y offsets.
+            Vector3 newCenterWorld = playerRect.TransformPoint(playerRect.rect.center);
+            Vector3 newCenterInContent = content.InverseTransformPoint(newCenterWorld);
+
+            float deltaY = oldAnchoredPosition.y - newAnchoredPosition.y;
+            newDistanceFromTop = content.rect.yMax - newCenterInContent.y;
+            oldDistanceFromTop = content.rect.yMax - (newCenterInContent.y + deltaY);
+
+            if (contentHeight - viewportHeight <= 0.5f)
             {
-                _rankUpBannerCanvasGroup.DOFade(0f, 0.28f)
-                    .SetEase(Ease.InQuad)
-                    .SetUpdate(true)
-                    .SetTarget(this)
-                    .OnComplete(HideRankUpBannerImmediate);
+                SetScrollNormalizedImmediate(1f);
+                return;
             }
-            else
-            {
-                HideRankUpBannerImmediate();
-            }
+
+            float targetNormalizedY = CalculateRankUpNormalizedScroll(
+                oldDistanceFromTop,
+                newDistanceFromTop,
+                rowHeight,
+                contentHeight,
+                viewportHeight
+            );
+
+            SetScrollNormalizedImmediate(targetNormalizedY);
         }
 
-        private void HideRankUpBannerImmediate()
+        private void SetScrollNormalizedImmediate(float normalizedY)
         {
-            if (rankUpBanner == null)
+            if (scrollRect == null)
             {
                 return;
             }
 
-            if (_rankUpBannerCanvasGroup != null)
-            {
-                _rankUpBannerCanvasGroup.alpha = 0f;
-            }
-
-            rankUpBanner.localScale = Vector3.one;
-            rankUpBanner.gameObject.SetActive(false);
+            _scrollTween?.Kill();
+            _scrollTween = null;
+            scrollRect.StopMovement();
+            scrollRect.verticalNormalizedPosition = Mathf.Clamp01(normalizedY);
+            Canvas.ForceUpdateCanvases();
         }
+
 
         private void StopPresentationAndRestoreLayout()
         {
@@ -671,8 +748,6 @@ namespace Iterations.Core
             {
                 RestoreLayoutAfterRankUp(_activeRankUpPlayerIndex);
             }
-
-            HideRankUpBannerImmediate();
         }
 
         private void RestoreLayoutAfterRankUp(int playerIndex)
