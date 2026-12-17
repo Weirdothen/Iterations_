@@ -91,7 +91,10 @@ namespace Iterations.Core
             Time.timeScale = 1f;
             AudioListener.pause = false;
 
+            if (_restartRoutine != null)
+                StopCoroutine(_restartRoutine);
             _restartRoutine = null;
+
             _levelAdvancePending = false;
 
             if (_isSameLevelReload)
@@ -107,10 +110,8 @@ namespace Iterations.Core
 
             BestRetriesForCurrentLevel = GetSavedBestRetries(scene.name);
 
-            if (scene.name != mainMenuSceneName)
-            {
+            if (LevelConfig.Instance != null && scene.name != tutorialSceneName)
                 ProgressionAnalytics.TrackLevelStarted(scene.name, CurrentLevelRetries + 1);
-            }
         }
 
         private void HandlePauseRequested()
@@ -151,6 +152,12 @@ namespace Iterations.Core
             string currentSceneName = SceneManager.GetActiveScene().name;
             bool isTutorial = currentSceneName == tutorialSceneName;
 
+            if (!isTutorial)
+            {
+                float completionTime = ScoreManager.Instance != null ? ScoreManager.Instance.LastLevelTime : 0f;
+                ProgressionAnalytics.TrackLevelCompleted(currentSceneName, completionTime, CurrentLevelRetries);
+            }
+
             Time.timeScale = 0f;
 
             if (!isTutorial && OnlineLeaderboardManager.Instance != null)
@@ -174,8 +181,8 @@ namespace Iterations.Core
                 onLevelWonWithRetries.RaiseEvent(CurrentLevelRetries);
             }
 
-            float completionTime = ScoreManager.Instance != null ? ScoreManager.Instance.LastLevelTime : 0f;
-            ProgressionAnalytics.TrackLevelCompleted(currentSceneName, completionTime, CurrentLevelRetries);
+            //float completionTime = ScoreManager.Instance != null ? ScoreManager.Instance.LastLevelTime : 0f;
+            //ProgressionAnalytics.TrackLevelCompleted(currentSceneName, completionTime, CurrentLevelRetries);
         }
 
         public void AdvanceAfterWin()
@@ -245,21 +252,49 @@ namespace Iterations.Core
             nextLevelSceneName = sceneName;
         }
 
+        //public void RestartLevel()
+        //{
+        //    CurrentLevelRetries++;
+        //    _isSameLevelReload = true;
+        //    GameplayAnalytics.TrackLevelRestart(SceneManager.GetActiveScene().name, CurrentLevelRetries);
+        //    SceneTransitioner.LoadScene(SceneManager.GetActiveScene().name);
+        //}
+
+        //public void RestartLevelFresh()
+        //{
+        //    CurrentLevelRetries = 0;
+        //    _isSameLevelReload = true;
+        //    SceneTransitioner.LoadScene(SceneManager.GetActiveScene().name);
+        //}
+
         public void RestartLevel()
         {
+            TrackRetry();
             CurrentLevelRetries++;
             _isSameLevelReload = true;
-            GameplayAnalytics.TrackLevelRestart(SceneManager.GetActiveScene().name, CurrentLevelRetries);
             SceneTransitioner.LoadScene(SceneManager.GetActiveScene().name);
         }
 
         public void RestartLevelFresh()
         {
+            TrackRetry();
             CurrentLevelRetries = 0;
             _isSameLevelReload = true;
             SceneTransitioner.LoadScene(SceneManager.GetActiveScene().name);
         }
 
+        private void TrackRetry()
+        {
+            if (_restartRoutine != null)
+            {
+                StopCoroutine(_restartRoutine);
+                _restartRoutine = null;
+            }
+
+            string scene = SceneManager.GetActiveScene().name;
+            if (scene != tutorialSceneName)
+                GameplayAnalytics.TrackLevelRestart(scene, CurrentLevelRetries + 1);
+        }
         public void ReturnToMainMenu()
         {
             SceneTransitioner.LoadScene(mainMenuSceneName);
