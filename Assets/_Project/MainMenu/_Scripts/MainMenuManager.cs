@@ -1,7 +1,9 @@
 using Unity.Netcode;
 using UnityEngine;
 using TMPro;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Iterations.Core;
 using KajoGames.CopyPaste.Analytics.Helpers;
 
 namespace Iterations.UI
@@ -19,6 +21,8 @@ namespace Iterations.UI
         [SerializeField] private GameObject multiplayerPanel;
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private GameObject controlsPanel;
+        [SerializeField] private GameObject levelDetailsPanel;
+        [SerializeField] private LevelDetailsLeaderboardUI levelDetailsLeaderboardUI;
         [Header("Multiplayer UI")]
         [Tooltip("The input field where the player types a Join Code.")]
         [SerializeField] private TMP_InputField joinCodeInput;
@@ -28,6 +32,7 @@ namespace Iterations.UI
         [SerializeField] private Button hostButton;
         [SerializeField] private Button joinButton;
         private GameObject[] _allPanels;
+        private Selectable _lastSelectedLevelButton;
         private void Awake()
         {
             _allPanels = new GameObject[]
@@ -37,7 +42,8 @@ namespace Iterations.UI
                 soloPanel,
                 multiplayerPanel,
                 settingsPanel,
-                controlsPanel
+                controlsPanel,
+                levelDetailsPanel
             };
             ShowPanel(mainPanel);
         }
@@ -48,6 +54,56 @@ namespace Iterations.UI
         public void OnSettingsPressed() => ShowPanel(settingsPanel);
         public void OnControlsPressed() => ShowPanel(controlsPanel);
         public void OnBackPressed() => ShowPanel(mainPanel);
+
+        public void OpenLevelDetails(
+            string levelSceneName,
+            string customDisplayTitle = null,
+            Selectable sourceButton = null)
+        {
+            if (string.IsNullOrWhiteSpace(levelSceneName))
+            {
+                return;
+            }
+
+            _lastSelectedLevelButton = sourceButton;
+
+            if (levelDetailsLeaderboardUI == null && levelDetailsPanel != null)
+            {
+                levelDetailsLeaderboardUI = levelDetailsPanel.GetComponentInChildren<LevelDetailsLeaderboardUI>(true);
+            }
+
+            if (levelDetailsPanel == null || levelDetailsLeaderboardUI == null)
+            {
+                Debug.LogWarning("[MainMenuManager] Level Details panel is not wired; loading level directly.");
+                if (GameManager.Instance != null)
+                {
+                    GameManager.Instance.LoadLevelFromMenu(levelSceneName);
+                }
+
+                return;
+            }
+
+            ShowPanel(levelDetailsPanel);
+            levelDetailsLeaderboardUI.OpenForLevel(levelSceneName, customDisplayTitle);
+        }
+
+        public void OnLevelDetailsBackPressed()
+        {
+            if (levelDetailsLeaderboardUI != null)
+            {
+                levelDetailsLeaderboardUI.Close();
+            }
+
+            ShowPanel(soloPanel);
+
+            if (_lastSelectedLevelButton != null &&
+                _lastSelectedLevelButton.gameObject.activeInHierarchy &&
+                _lastSelectedLevelButton.IsInteractable() &&
+                EventSystem.current != null)
+            {
+                EventSystem.current.SetSelectedGameObject(_lastSelectedLevelButton.gameObject);
+            }
+        }
         public void OnQuitPressed()
         {
             UIAnalytics.TrackButtonClicked("quit", "main_menu");

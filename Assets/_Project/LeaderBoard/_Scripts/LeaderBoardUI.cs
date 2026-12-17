@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using DG.Tweening;
 using LightSide;
 using Unity.Services.Authentication;
@@ -17,8 +18,10 @@ namespace Iterations.Core
         private const float RANK_UP_BOTTOM_MARGIN = 16f;
         private const float RANK_UP_FOLLOW_TOP_PADDING = 24f;
 
-        [Header("Error Message")]
+        [Header("Error & State Panels")]
         [SerializeField] private GameObject errorPanel;
+        [SerializeField] private GameObject loadingPanel;
+        [SerializeField] private GameObject emptyPanel;
 
         [Header("Main UI")]
         [SerializeField] private GameObject leaderboardPanel;
@@ -34,7 +37,9 @@ namespace Iterations.Core
         [SerializeField] private Ease scrollEase = Ease.InOutCubic;
         [SerializeField] private float introWaitTimeout = 2.6f;
 
+        [Header("Behavior")]
         [SerializeField] private bool isOverallLeaderboard;
+        [SerializeField] private bool loadOnEnable = true;
 
         private readonly List<LeaderBoardEntryUI> _spawnedEntries = new List<LeaderBoardEntryUI>();
         private int requestId = 0;
@@ -45,13 +50,23 @@ namespace Iterations.Core
         private CanvasGroup _panelCanvasGroup;
         private bool _isAnimatingRankUp;
         private int _activeRankUpPlayerIndex = -1;
+        private bool _hasExplicitLevelTarget;
+        private string _explicitLevelSceneName;
+        private bool _isLoading;
+        private string _activeLoadingTargetKey;
+        private string _loadedTargetKey;
 
         public IReadOnlyList<LeaderBoardEntryUI> SpawnedEntries => _spawnedEntries;
+        public bool IsLoading => _isLoading;
+        public bool IsErrorVisible => errorPanel != null && errorPanel.activeSelf;
+        public bool IsEmptyVisible => emptyPanel != null && emptyPanel.activeSelf;
+        public string ActiveTargetLevelSceneName => _hasExplicitLevelTarget ? _explicitLevelSceneName : null;
 
         private void Awake()
         {
-            if (errorPanel != null)
-                errorPanel.SetActive(false);
+            HideError();
+            HideLoading();
+            HideEmpty();
 
             EnsureScrollLayoutSetup();
         }
@@ -60,24 +75,72 @@ namespace Iterations.Core
         {
             if (OnlineLeaderboardManager.Instance != null)
             {
-                OnlineLeaderboardManager.Instance.OnInternetRestored += ShowLeaderboard;
+                OnlineLeaderboardManager.Instance.OnInternetRestored += HandleInternetRestored;
             }
 
-            ShowLeaderboard();
+            if (loadOnEnable)
+            {
+                ShowLeaderboard();
+            }
         }
 
         private void OnDisable()
         {
             if (OnlineLeaderboardManager.Instance != null)
             {
-                OnlineLeaderboardManager.Instance.OnInternetRestored -= ShowLeaderboard;
+                OnlineLeaderboardManager.Instance.OnInternetRestored -= HandleInternetRestored;
             }
 
             requestId++;
+            _isLoading = false;
+            _activeLoadingTargetKey = null;
+            _loadedTargetKey = null;
+            HideLoading();
             StopPresentationAndRestoreLayout();
         }
 
+        public void SetLoadOnEnable(bool shouldLoadOnEnable)
+        {
+            loadOnEnable = shouldLoadOnEnable;
+        }
+
         public async void ShowLeaderboard()
+        {
+            await ShowLeaderboardAsync(forceRefresh: true);
+        }
+
+        public void ShowLevelLeaderboard(string levelSceneName, bool forceRefresh = false)
+        {
+            _ = ShowLevelLeaderboardAsync(levelSceneName, forceRefresh);
+        }
+
+        public Task ShowLevelLeaderboardAsync(string levelSceneName, bool forceRefresh = false)
+        {
+            _hasExplicitLevelTarget = true;
+            _explicitLevelSceneName = levelSceneName;
+            return ShowLeaderboardAsync(forceRefresh);
+        }
+
+        public void ClearAndReset()
+        {
+            requestId++;
+            _isLoading = false;
+            _activeLoadingTargetKey = null;
+            _loadedTargetKey = null;
+            StopPresentationAndRestoreLayout();
+            ClearEntries();
+            HideLoading();
+            HideEmpty();
+            HideError();
+
+            if (scrollRect != null)
+            {
+                scrollRect.StopMovement();
+                scrollRect.verticalNormalizedPosition = 1f;
+            }
+        }
+
+        private async Task ShowLeaderboardAsync(bool forceRefresh)
         {
             Debug.Log("[LeaderboardUI] ShowLeaderboard CALLED");
 
@@ -90,19 +153,46 @@ namespace Iterations.Core
                 return;
             }
 
+            string targetKey = ResolveTargetKey();
+            if (!forceRefresh && _isLoading && string.Equals(_activeLoadingTargetKey, targetKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (!forceRefresh &&
+                !_isLoading &&
+                string.Equals(_loadedTargetKey, targetKey, StringComparison.Ordinal) &&
+                _spawnedEntries.Count > 0)
+            {
+                return;
+            }
+
             EnsureScrollLayoutSetup();
             StopPresentationAndRestoreLayout();
 
             int thisRequest = ++requestId;
 
-            leaderboardPanel.SetActive(true);
+            if (!leaderboardPanel.activeSelf)
+            {
+                leaderboardPanel.SetActive(true);
+            }
 
             ClearEntries();
+            if (scrollRect != null)
+            {
+                scrollRect.StopMovement();
+                scrollRect.verticalNormalizedPosition = 1f;
+            }
 
             HideError();
+            HideEmpty();
 
             if (Application.internetReachability == NetworkReachability.NotReachable)
             {
+                _isLoading = false;
+                _activeLoadingTargetKey = null;
+                _loadedTargetKey = null;
+                HideLoading();
                 ShowError("No internet connection. Please check your connection and try again.");
                 return;
             }
@@ -112,13 +202,42 @@ namespace Iterations.Core
                 Debug.LogError(
                     "[LeaderboardUI] OnlineLeaderboardManager not found."
                 );
+                _isLoading = false;
+                _activeLoadingTargetKey = null;
+                _loadedTargetKey = null;
+                HideLoading();
+                ShowError("Leaderboard service is unavailable.");
                 return;
             }
+
+            if (_hasExplicitLevelTarget &&
+                !OnlineLeaderboardManager.Instance.HasLevelLeaderboard(_explicitLevelSceneName))
+            {
+                _isLoading = false;
+                _activeLoadingTargetKey = null;
+                _loadedTargetKey = targetKey;
+                HideLoading();
+                ShowEmpty();
+                return;
+            }
+
+            _isLoading = true;
+            _activeLoadingTargetKey = targetKey;
+            _loadedTargetKey = null;
+            ShowLoading();
 
             LeaderboardScoresPage leaderboard;
             string leaderboardId;
 
-            if (isOverallLeaderboard)
+            if (_hasExplicitLevelTarget)
+            {
+                Debug.Log($"[LeaderboardUI] Loading LEVEL leaderboard for {_explicitLevelSceneName}.");
+                leaderboardId = OnlineLeaderboardManager.Instance.GetLeaderboardIdForLevel(_explicitLevelSceneName);
+
+                leaderboard = await OnlineLeaderboardManager.Instance
+                    .GetLevelLeaderboard(_explicitLevelSceneName);
+            }
+            else if (isOverallLeaderboard)
             {
                 Debug.Log("[LeaderboardUI] Loading OVERALL leaderboard.");
                 leaderboardId = OnlineLeaderboardManager.Instance.OverallLeaderboardKey;
@@ -141,18 +260,33 @@ namespace Iterations.Core
                 return;
             }
 
+            _isLoading = false;
+            _activeLoadingTargetKey = null;
+            HideLoading();
+
             if (leaderboard == null)
             {
+                _loadedTargetKey = null;
                 ShowError("Couldn't load leaderboard. Please check your internet connection and try again.");
                 return;
             }
 
+            int resultCount = leaderboard.Results != null ? leaderboard.Results.Count : 0;
             Debug.Log(
-                $"[LeaderboardUI] Leaderboard loaded! Entries: {leaderboard.Results.Count}"
+                $"[LeaderboardUI] Leaderboard loaded! Entries: {resultCount}"
             );
 
-            OnlineLeaderboardManager.RankUpdateInfo rankUpdate =
-                OnlineLeaderboardManager.Instance.GetPendingRankUpdate(leaderboardId);
+            _loadedTargetKey = targetKey;
+
+            if (resultCount == 0)
+            {
+                ShowEmpty();
+                return;
+            }
+
+            OnlineLeaderboardManager.RankUpdateInfo rankUpdate = _hasExplicitLevelTarget
+                ? null
+                : OnlineLeaderboardManager.Instance.GetPendingRankUpdate(leaderboardId);
 
             PresentLeaderboard(leaderboard, rankUpdate);
         }
@@ -170,6 +304,16 @@ namespace Iterations.Core
             EnsureScrollLayoutSetup();
             StopPresentationAndRestoreLayout();
             ClearEntries();
+            HideLoading();
+            HideError();
+
+            if (leaderboard.Results == null || leaderboard.Results.Count == 0)
+            {
+                ShowEmpty();
+                return;
+            }
+
+            HideEmpty();
 
             string currentPlayerId = !string.IsNullOrEmpty(playerIdOverride)
                 ? playerIdOverride
@@ -178,27 +322,24 @@ namespace Iterations.Core
             LeaderBoardEntryUI playerRow = null;
             int playerIndex = -1;
 
-            if (leaderboard.Results != null)
+            for (int i = 0; i < leaderboard.Results.Count; i++)
             {
-                for (int i = 0; i < leaderboard.Results.Count; i++)
+                LeaderboardEntry entry = leaderboard.Results[i];
+                if (entry == null)
                 {
-                    LeaderboardEntry entry = leaderboard.Results[i];
-                    if (entry == null)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    bool isCurrentPlayer = IsCurrentPlayerEntry(entry, currentPlayerId);
-                    LeaderBoardEntryUI entryUI = CreateEntry(entry, isCurrentPlayer);
+                bool isCurrentPlayer = IsCurrentPlayerEntry(entry, currentPlayerId);
+                LeaderBoardEntryUI entryUI = CreateEntry(entry, isCurrentPlayer);
 
-                    if (entryUI != null)
+                if (entryUI != null)
+                {
+                    _spawnedEntries.Add(entryUI);
+                    if (isCurrentPlayer && playerRow == null)
                     {
-                        _spawnedEntries.Add(entryUI);
-                        if (isCurrentPlayer && playerRow == null)
-                        {
-                            playerRow = entryUI;
-                            playerIndex = _spawnedEntries.Count - 1;
-                        }
+                        playerRow = entryUI;
+                        playerIndex = _spawnedEntries.Count - 1;
                     }
                 }
             }
@@ -337,13 +478,74 @@ namespace Iterations.Core
         private void ShowError(string message)
         {
             if (errorPanel != null)
+            {
                 errorPanel.SetActive(true);
+            }
         }
 
         private void HideError()
         {
             if (errorPanel != null)
+            {
                 errorPanel.SetActive(false);
+            }
+        }
+
+        private void ShowLoading()
+        {
+            if (loadingPanel != null)
+            {
+                loadingPanel.SetActive(true);
+            }
+        }
+
+        private void HideLoading()
+        {
+            if (loadingPanel != null)
+            {
+                loadingPanel.SetActive(false);
+            }
+        }
+
+        private void ShowEmpty()
+        {
+            if (emptyPanel != null)
+            {
+                emptyPanel.SetActive(true);
+            }
+        }
+
+        private void HideEmpty()
+        {
+            if (emptyPanel != null)
+            {
+                emptyPanel.SetActive(false);
+            }
+        }
+
+        private void HandleInternetRestored()
+        {
+            if (!gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            _ = ShowLeaderboardAsync(forceRefresh: true);
+        }
+
+        private string ResolveTargetKey()
+        {
+            if (_hasExplicitLevelTarget)
+            {
+                return $"level:{_explicitLevelSceneName}";
+            }
+
+            if (isOverallLeaderboard)
+            {
+                return "overall";
+            }
+
+            return $"scene:{UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}";
         }
 
         private LeaderBoardEntryUI CreateEntry(LeaderboardEntry entry, bool isCurrentPlayer)
@@ -375,11 +577,21 @@ namespace Iterations.Core
                 return;
             }
 
-            foreach (Transform child in entriesContainer)
+            for (int i = entriesContainer.childCount - 1; i >= 0; i--)
             {
-                if (child != null)
+                Transform child = entriesContainer.GetChild(i);
+                if (child == null)
+                {
+                    continue;
+                }
+
+                if (Application.isPlaying)
                 {
                     Destroy(child.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(child.gameObject);
                 }
             }
         }

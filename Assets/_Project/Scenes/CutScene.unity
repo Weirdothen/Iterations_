@@ -719,6 +719,8 @@ MonoBehaviour:
   multiplayerPanel: {fileID: 0}
   settingsPanel: {fileID: 0}
   controlsPanel: {fileID: 0}
+  levelDetailsPanel: {fileID: 0}
+  levelDetailsLeaderboardUI: {fileID: 0}
   joinCodeInput: {fileID: 0}
   multiplayerStatusText: {fileID: 0}
   hostButton: {fileID: 0}
@@ -1355,16 +1357,37 @@ PrefabInstance:
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
       objectReference: {fileID: 1734988360}
+    - target: {fileID: 7014189112539862021, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 47
+      objectReference: {fileID: 0}
     - target: {fileID: 7330774984587254853, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
       objectReference: {fileID: 1734988360}
+    - target: {fileID: 7635693102912037375, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
+      propertyPath: rankUpBanner
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7635693102912037375, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
+      propertyPath: rankUpBannerText
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 8300000000000000014, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8300000000000000031, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 557
+      objectReference: {fileID: 0}
     - target: {fileID: 8977742572687838060, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 8300000000000000014, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: c234f15d4cfeb98458c5cca6791cb07a, type: 3}

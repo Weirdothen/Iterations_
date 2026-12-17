@@ -330,6 +330,45 @@ namespace Iterations.Core
             return await GetLeaderboard(OverallLeaderboardId);
         }
 
+        public string GetLeaderboardIdForLevel(string levelSceneName)
+        {
+            return GetLeaderboardId(levelSceneName);
+        }
+
+        public bool HasLevelLeaderboard(string levelSceneName)
+        {
+            return !string.IsNullOrEmpty(GetLeaderboardId(levelSceneName));
+        }
+
+        public async Task<LeaderboardScoresPage> GetLevelLeaderboard(string levelSceneName)
+        {
+            string leaderboardId = GetLeaderboardId(levelSceneName);
+            if (string.IsNullOrEmpty(leaderboardId))
+            {
+                Debug.LogWarning(
+                    $"[LeaderboardManager] No leaderboard configured for {levelSceneName}"
+                );
+
+                return null;
+            }
+
+            if (Application.internetReachability == NetworkReachability.NotReachable)
+            {
+                return null;
+            }
+
+            if (UGSManager.Instance != null && !UGSManager.Instance.IsSignedIn)
+            {
+                bool signedIn = await UGSManager.Instance.EnsureSignedInAsync();
+                if (!signedIn)
+                {
+                    return null;
+                }
+            }
+
+            return await GetLeaderboard(leaderboardId);
+        }
+
         public async Task<LeaderboardScoresPage> GetLeaderboard(
             string leaderboardId)
         {
@@ -615,6 +654,11 @@ namespace Iterations.Core
 
         private string GetLeaderboardId(string sceneName)
         {
+            if (string.IsNullOrEmpty(sceneName))
+            {
+                return null;
+            }
+
             // Your leaderboard IDs should match these.
 
             if (sceneName.StartsWith("Level_"))
