@@ -3379,10 +3379,10 @@ Camera:
   m_LensShift: {x: 0, y: 0}
   m_NormalizedViewPortRect:
     serializedVersion: 2
-    x: 0.64168936
+    x: 0.9791667
     y: 0
-    width: 0.71389645
-    height: 1.4086021
+    width: 0.92424244
+    height: 1.2323232
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 60
@@ -7579,8 +7579,53 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 945788139196220046, guid: 54b2385406de97a40b269895e53e864f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4041180587248695008}
+    - targetCorrespondingSourceObject: {fileID: 3247995157092495534, guid: 54b2385406de97a40b269895e53e864f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4041180587248695007}
   m_SourcePrefab: {fileID: 100100000, guid: 54b2385406de97a40b269895e53e864f, type: 3}
+--- !u!1 &4041180587248695005 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3247995157092495534, guid: 54b2385406de97a40b269895e53e864f, type: 3}
+  m_PrefabInstance: {fileID: 4041180587248695004}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &4041180587248695006 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 945788139196220046, guid: 54b2385406de97a40b269895e53e864f, type: 3}
+  m_PrefabInstance: {fileID: 4041180587248695004}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4041180587248695007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4041180587248695005}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42677c87d9215504190bff9623126a22, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Iterations.Localization.LocalizedText
+  key: hud.goal
+  args: []
+--- !u!114 &4041180587248695008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4041180587248695006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42677c87d9215504190bff9623126a22, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Iterations.Localization.LocalizedText
+  key: hud.level
+  args:
+  - 1
 --- !u!1001 &4532651075411499689
 PrefabInstance:
   m_ObjectHideFlags: 0
