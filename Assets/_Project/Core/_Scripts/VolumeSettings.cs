@@ -1,48 +1,82 @@
-using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.Audio;
+using Iterations.Core;
 using KajoGames.CopyPaste.Analytics.Helpers;
+using UnityEngine;
+using UnityEngine.Serialization;
+using UnityEngine.UI;
 
 public class VolumeSettings : MonoBehaviour
 {
-    [SerializeField] private AudioMixer myMixer;
+    [Header("Volume Sliders")]
+    [FormerlySerializedAs("musicSlider")]
+    [SerializeField] private Slider _musicSlider;
+    [FormerlySerializedAs("sfxSlider")]
+    [SerializeField] private Slider _sfxSlider;
 
-    [Header("Music Settings")]
-    [SerializeField] private Slider musicSlider;
-    [SerializeField] private string musicParameter = "MusicVolume";
-
-    [Header("SFX Settings")]
-    [SerializeField] private Slider sfxSlider;
-    [SerializeField] private string sfxParameter = "SFXVolume";
-
-    private void Start()
+    private void OnEnable()
     {
-        if (PlayerPrefs.HasKey(musicParameter))
-            musicSlider.value = PlayerPrefs.GetFloat(musicParameter);
-        else
-            musicSlider.value = 0.2f;
+        SyncSlidersFromService();
 
-        if (PlayerPrefs.HasKey(sfxParameter))
-            sfxSlider.value = PlayerPrefs.GetFloat(sfxParameter);
-        else
-            sfxSlider.value = 1f;
-        SetMusicVolume();
-        SetSFXVolume();
+        if (_musicSlider != null)
+        {
+            _musicSlider.onValueChanged.AddListener(OnMusicSliderValueChanged);
+        }
+
+        if (_sfxSlider != null)
+        {
+            _sfxSlider.onValueChanged.AddListener(OnSfxSliderValueChanged);
+        }
     }
 
-    public void SetMusicVolume()
+    private void OnDisable()
     {
-        float volume = musicSlider.value;
-        myMixer.SetFloat(musicParameter, Mathf.Log10(volume) * 20);
-        PlayerPrefs.SetFloat(musicParameter, volume);
-        UIAnalytics.TrackVolumeChanged("Music", volume);
+        if (_musicSlider != null)
+        {
+            _musicSlider.onValueChanged.RemoveListener(OnMusicSliderValueChanged);
+        }
+
+        if (_sfxSlider != null)
+        {
+            _sfxSlider.onValueChanged.RemoveListener(OnSfxSliderValueChanged);
+        }
     }
 
-    public void SetSFXVolume()
+    private void SyncSlidersFromService()
     {
-        float volume = sfxSlider.value;
-        myMixer.SetFloat(sfxParameter, Mathf.Log10(volume) * 20);
-        PlayerPrefs.SetFloat(sfxParameter, volume);
-        UIAnalytics.TrackVolumeChanged("SFX", volume);
+        if (AudioService.Instance == null)
+        {
+            return;
+        }
+
+        if (_musicSlider != null)
+        {
+            _musicSlider.SetValueWithoutNotify(AudioService.Instance.GetMusicVolume());
+        }
+
+        if (_sfxSlider != null)
+        {
+            _sfxSlider.SetValueWithoutNotify(AudioService.Instance.GetSfxVolume());
+        }
+    }
+
+    private void OnMusicSliderValueChanged(float value)
+    {
+        if (AudioService.Instance == null)
+        {
+            return;
+        }
+
+        AudioService.Instance.SetMusicVolume(value);
+        UIAnalytics.TrackVolumeChanged("Music", AudioService.Instance.GetMusicVolume());
+    }
+
+    private void OnSfxSliderValueChanged(float value)
+    {
+        if (AudioService.Instance == null)
+        {
+            return;
+        }
+
+        AudioService.Instance.SetSfxVolume(value);
+        UIAnalytics.TrackVolumeChanged("SFX", AudioService.Instance.GetSfxVolume());
     }
 }

@@ -111,7 +111,7 @@ namespace Iterations.Core
 
             BestRetriesForCurrentLevel = GetSavedBestRetries(scene.name);
 
-            if (LevelConfig.Instance != null && scene.name != tutorialSceneName)
+            if (scene.name != tutorialSceneName)
                 ProgressionAnalytics.TrackLevelStarted(scene.name, CurrentLevelRetries + 1);
         }
 
