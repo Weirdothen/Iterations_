@@ -20,6 +20,7 @@ namespace Iterations.Core
         public static GameManager Instance { get; private set; }
 
         [Header("Events - Raised by this manager")]
+        [SerializeField] private IntEventChannelSO onLevelTimerStopRequested;
         [SerializeField] private VoidEventChannelSO onAllLevelsComplete;
         [SerializeField] private IntEventChannelSO onLevelWonWithRetries;
 
@@ -110,7 +111,7 @@ namespace Iterations.Core
 
             BestRetriesForCurrentLevel = GetSavedBestRetries(scene.name);
 
-            if (LevelConfig.Instance != null && scene.name != tutorialSceneName)
+            if (scene.name != tutorialSceneName)
                 ProgressionAnalytics.TrackLevelStarted(scene.name, CurrentLevelRetries + 1);
         }
 
@@ -143,29 +144,44 @@ namespace Iterations.Core
             }
 
             CurrentState = GameState.Won;
+            Time.timeScale = 0f;
 
-            if (ScoreManager.Instance != null)
+            // 1. Stop timer & persist new best scores synchronously via event channel
+            //    before analytics or online leaderboard submission reads ScoreManager.
+            if (onLevelTimerStopRequested != null)
             {
-                ScoreManager.Instance.StopLevelTimer();
+                onLevelTimerStopRequested.RaiseEvent(CurrentLevelRetries);
+            }
+            else if (ScoreManager.Instance != null)
+            {
+                Debug.LogWarning("[GameManager] onLevelTimerStopRequested is not assigned; falling back to ScoreManager.Instance.", this);
+                ScoreManager.Instance.StopLevelTimer(CurrentLevelRetries);
             }
 
             string currentSceneName = SceneManager.GetActiveScene().name;
             bool isTutorial = currentSceneName == tutorialSceneName;
 
+            // 2. Track completion analytics with the freshly stopped LastLevelTime.
             if (!isTutorial)
             {
                 float completionTime = ScoreManager.Instance != null ? ScoreManager.Instance.LastLevelTime : 0f;
                 ProgressionAnalytics.TrackLevelCompleted(currentSceneName, completionTime, CurrentLevelRetries);
             }
 
-            Time.timeScale = 0f;
-
+            // 3. Submit freshly saved best scores to UGS Leaderboards and populate RankUpdateInfo
+            //    BEFORE opening the Win UI so LeaderboardUI immediately loads the updated rank.
             if (!isTutorial && OnlineLeaderboardManager.Instance != null)
             {
                 await OnlineLeaderboardManager.Instance.SubmitCurrentLevelScore();
                 await OnlineLeaderboardManager.Instance.SubmitOverallScoreVersionTwo();
             }
 
+            if (this == null || CurrentState != GameState.Won)
+            {
+                return;
+            }
+
+            // 4. Save level retries & unlock next level.
             SaveRetriesIfBest(currentSceneName, CurrentLevelRetries);
 
             if (!string.IsNullOrEmpty(nextLevelSceneName))
@@ -176,13 +192,16 @@ namespace Iterations.Core
 
             _levelAdvancePending = true;
 
+            // 5. Notify UIManager to display the Win Panel (HighScoreCelebrationUI consumes buffered score
+            //    & LeaderboardUI fetches updated UGS leaderboard + plays Rank-Up animation).
             if (onLevelWonWithRetries != null)
             {
                 onLevelWonWithRetries.RaiseEvent(CurrentLevelRetries);
             }
-
-            //float completionTime = ScoreManager.Instance != null ? ScoreManager.Instance.LastLevelTime : 0f;
-            //ProgressionAnalytics.TrackLevelCompleted(currentSceneName, completionTime, CurrentLevelRetries);
+            else
+            {
+                Debug.LogError("the onLevelWonWithRetries Event is Null", this);
+            }
         }
 
         public void AdvanceAfterWin()
@@ -192,7 +211,10 @@ namespace Iterations.Core
 
             if (string.IsNullOrEmpty(nextLevelSceneName))
             {
-                ProgressionAnalytics.TrackAllLevelsCompleted(CurrentLevelRetries, ScoreManager.Instance != null ? ScoreManager.Instance.TotalSuccessfulRunTime : 0f);
+                float totalTime = ScoreManager.Instance != null && ScoreManager.Instance.HasCompletedAllLevels()
+                    ? ScoreManager.Instance.GetOverallScore()
+                    : (ScoreManager.Instance != null ? ScoreManager.Instance.TotalSuccessfulRunTime : 0f);
+                ProgressionAnalytics.TrackAllLevelsCompleted(CurrentLevelRetries, totalTime);
                 onAllLevelsComplete?.RaiseEvent();
                 return;
             }

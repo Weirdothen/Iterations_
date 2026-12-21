@@ -46,7 +46,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c076624dd377e124497ff440102e96ff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Iterations.Core.ScoreManager
-  totalLevels: 12
+  finalLevelSceneName: Level_12
+  onLevelTimerStopRequested: {fileID: 11400000, guid: d0f7124a50b64e898043f6d80a2b4567, type: 2}
+  onLevelScoreCalculated: {fileID: 11400000, guid: b8d5f02e3e944c67af21d4b6e8092345, type: 2}
+  onOverallScoreCalculated: {fileID: 11400000, guid: c9e6013f4fa54d78bf32e5c7f91a3456, type: 2}
   enableDebugLogs: 1
   debugTimerInterval: 5
 --- !u!114 &4681055293223151442

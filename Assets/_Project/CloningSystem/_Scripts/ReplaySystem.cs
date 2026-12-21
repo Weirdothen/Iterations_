@@ -46,6 +46,13 @@ namespace Clone
                 // Reset triggers after they have been recorded for the frame
                 _wasJumpTriggeredThisFrame = false;
                 _wasGroundedTriggeredThisFrame = false;
+
+                // add time to all the clones
+                for (int i = 0; i < _replaySmoothedTimes.Count; i++)
+                {
+                    _previousReplayTimes[i] = _replaySmoothedTimes[i];
+                    _replaySmoothedTimes[i] += Time.smoothDeltaTime;
+                }
             }
         }
 
@@ -54,11 +61,7 @@ namespace Clone
             while (true)
             {
                 yield return null;
-                for (int i = 0; i < _replaySmoothedTimes.Count; i++)
-                {
-                    _previousReplayTimes[i] = _replaySmoothedTimes[i];
-                    _replaySmoothedTimes[i] += Time.smoothDeltaTime;
-                }
+               
                 UpdateReplays();
             }
         }

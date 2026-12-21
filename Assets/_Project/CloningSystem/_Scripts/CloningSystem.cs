@@ -18,9 +18,15 @@ public class CloningSystem : MonoBehaviour
     [SerializeField] private VoidEventChannelSO onLoseTriggered;
     [SerializeField] private VoidEventChannelSO onJumpTriggered;
     [SerializeField] private BoolEventChannelSO GroundedChanged;
+    [SerializeField] private FloatEventChannelSO _currentSpawnTimerChangedChannel;
 
+    [Tooltip("the remaining time to spawn a clone")]
+    private float _currentSpawnTimer = 0;
+    [Tooltip("the carruent time interval between every clone")]
+    private float _currentTime;
     private ReplaySystem _system;
 
+    private float _normalizedTimeToSpawn => _currentSpawnTimer / _currentTime;
     private void Awake()
     {
         _system = new ReplaySystem(this, true);
@@ -48,17 +54,34 @@ public class CloningSystem : MonoBehaviour
 
     void Start()
     {
+        _currentTime = firstCloneTime;
+        _currentSpawnTimer = _currentTime;
+        _currentTime = cloneSpawningTime;
         _system.StartRun(player, captureEveryNFrames, maxRecordTime);
-        InvokeRepeating("SpawnClone", firstCloneTime, cloneSpawningTime);
+        //InvokeRepeating("SpawnClone", firstCloneTime, cloneSpawningTime);
     }
 
-    // Call this from your PlayerController script exactly when anim.SetTrigger("Jump") is called
+
+    private void Update()
+    {
+        if(_currentSpawnTimer > 0)
+        {
+            _currentSpawnTimer -= Time.deltaTime;
+            _currentSpawnTimerChangedChannel.RaiseEvent(_normalizedTimeToSpawn);
+            if (_currentSpawnTimer <= 0 )
+            {
+                SpawnClone();
+                _currentSpawnTimer = _currentTime;
+            }
+        }
+    }
+
     public void RecordPlayerJump()
     {
         _system?.NotifyPlayerJump();
     }
 
-    // Call this from your PlayerController script exactly when anim.SetTrigger("Grounded") is called
+    
     public void RecordPlayerGrounded(bool value)
     {
         if (value)

@@ -46,6 +46,8 @@ namespace KajoGames.CopyPaste.Analytics
         {
             if (Instance != null) return Instance;
 
+            if (!Application.isPlaying) return null;
+
             // Check if one already exists in the scene
             GameAnalyticsManager existing = FindAnyObjectByType<GameAnalyticsManager>();
             if (existing != null)
@@ -65,14 +67,19 @@ namespace KajoGames.CopyPaste.Analytics
         {
             if (Instance != null && Instance != this)
             {
-                Destroy(gameObject);
+                if (Application.isPlaying)
+                    Destroy(gameObject);
+                else
+                    DestroyImmediate(gameObject);
                 return;
             }
 
             Instance = this;
-            DontDestroyOnLoad(gameObject);
-
-            InitializeSDK();
+            if (Application.isPlaying)
+            {
+                DontDestroyOnLoad(gameObject);
+                InitializeSDK();
+            }
         }
 
         private void OnEnable()

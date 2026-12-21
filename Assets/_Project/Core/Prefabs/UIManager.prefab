@@ -1879,6 +1879,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1b2c3d4e5f647899102a3b4c5d6e702, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Iterations.Core.HighScoreCelebrationUI
+  _scoreResultChannel: {fileID: 11400000, guid: c9e6013f4fa54d78bf32e5c7f91a3456, type: 2}
   _scoreText: {fileID: 5904786815743224818}
   _bannerContainer: {fileID: 8300000000000000051}
   _bannerText: {fileID: 8300000000000000061}
@@ -6345,12 +6346,8 @@ MonoBehaviour:
   _tutorialWinPanel: {fileID: 4303264633506639313}
   _repeatTutorialWinPanel: {fileID: 947281530718227379}
   retriesText: {fileID: 7973039974180320242}
-  levelTimeText: {fileID: 5311697198080383327}
   retriesLabelFormat: '{0}'
-  levelCelebrationUI: {fileID: 8300000000000000045}
   totalRetriesText: {fileID: 4819245698611518799}
-  totalSuccessfulTimeText: {fileID: 5904786815743224818}
-  allLevelsCelebrationUI: {fileID: 8300000000000000065}
   tutorialSceneName: Tutorial
   cutsceneSceneName: CutScene
   finalLevelSceneName: Level_12
@@ -13016,6 +13013,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1b2c3d4e5f647899102a3b4c5d6e702, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Iterations.Core.HighScoreCelebrationUI
+  _scoreResultChannel: {fileID: 11400000, guid: b8d5f02e3e944c67af21d4b6e8092345, type: 2}
   _scoreText: {fileID: 5311697198080383327}
   _bannerContainer: {fileID: 8300000000000000031}
   _bannerText: {fileID: 8300000000000000041}

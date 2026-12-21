@@ -1,5 +1,6 @@
 using System.Collections;
 using DG.Tweening;
+using Iterations.Events;
 using LightSide;
 using TMPro;
 using UnityEngine;
@@ -17,6 +18,9 @@ namespace Iterations.Core
         private const float DEFAULT_COUNT_DURATION = 0.95f;
         private const float DEFAULT_BANNER_POP_DURATION = 0.36f;
         private const float DEFAULT_INTRO_WAIT_TIMEOUT = 2.2f;
+
+        [Header("Event Channel")]
+        [SerializeField] private ScoreResultEventChannelSO _scoreResultChannel;
 
         [Header("Score Display")]
         [SerializeField] private TMP_Text _scoreText;
@@ -54,9 +58,33 @@ namespace Iterations.Core
             HideCelebrationVisuals();
         }
 
+        private void OnEnable()
+        {
+            if (_scoreResultChannel != null)
+            {
+                _scoreResultChannel.OnEventRaised += HandleScoreResultRaised;
+
+                if (_scoreResultChannel.HasLatestResult)
+                {
+                    ScoreResultPayload latest = _scoreResultChannel.LatestResult;
+                    Play(latest.TimeSeconds, latest.IsNewBest);
+                }
+            }
+        }
+
         private void OnDisable()
         {
+            if (_scoreResultChannel != null)
+            {
+                _scoreResultChannel.OnEventRaised -= HandleScoreResultRaised;
+            }
+
             StopAndReset();
+        }
+
+        private void HandleScoreResultRaised(ScoreResultPayload payload)
+        {
+            Play(payload.TimeSeconds, payload.IsNewBest);
         }
 
         public void Play(float finalTimeSeconds, bool isNewHighScore)
