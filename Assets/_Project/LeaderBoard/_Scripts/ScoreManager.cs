@@ -1,4 +1,4 @@
-using TMPro;
+using Iterations.Events;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -11,7 +11,15 @@ namespace Iterations.Core
 
         [Header("Level Setup")]
         [SerializeField] private const int totalLevels = 12;
+        [SerializeField] private string finalLevelSceneName = "Level_12";
         public int TotalLevels => totalLevels;
+
+        [Header("Events - Listened to by this manager")]
+        [SerializeField] private IntEventChannelSO onLevelTimerStopRequested;
+
+        [Header("Events - Raised by this manager")]
+        [SerializeField] private ScoreResultEventChannelSO onLevelScoreCalculated;
+        [SerializeField] private ScoreResultEventChannelSO onOverallScoreCalculated;
 
         [Header("Debug")]
         [SerializeField] private bool enableDebugLogs = true;
@@ -19,16 +27,14 @@ namespace Iterations.Core
 
         private const string BestTimeKeyPrefix = "BestTime_";
         private const string BestRetriesKeyPrefix = "BestRetries_";
+        private const string BestOverallTimeKey = "BestOverallTime";
         private const string OverallScoreUnlockedKey = "OverallScoreUnlocked";
-
-
 
         [SerializeField] private float lastLevelTime;
         public float LastLevelTime => lastLevelTime;
 
         private float totalSuccessfulRunTime;
         public float TotalSuccessfulRunTime => totalSuccessfulRunTime;
-        [SerializeField] private TMP_Text lastLevelTimeText;
 
         private float currentTime;
         private bool isTiming;
@@ -39,6 +45,9 @@ namespace Iterations.Core
         public bool LastRunWasNewBest { get; private set; }
         public float PreviousBestTime { get; private set; } = -1f;
         public bool HadPreviousBest { get; private set; }
+
+        public bool OverallRunWasNewBest { get; private set; }
+        public float PreviousBestOverallTime { get; private set; } = -1f;
 
         public float BestTimeForCurrentLevel
         {
@@ -77,19 +86,32 @@ namespace Iterations.Core
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
+            MigrateLegacyOverallBestIfNeeded();
+
             DebugLog("ScoreManager initialized.");
-          
-    
         }
 
         private void OnEnable()
         {
             SceneManager.sceneLoaded += HandleSceneLoaded;
+            if (onLevelTimerStopRequested != null)
+            {
+                onLevelTimerStopRequested.OnEventRaised += HandleLevelTimerStopRequested;
+            }
+        }
+
+        private void HandleLevelTimerStopRequested(int retries)
+        {
+            StopLevelTimer(retries);
         }
 
         private void OnDisable()
         {
             SceneManager.sceneLoaded -= HandleSceneLoaded;
+            if (onLevelTimerStopRequested != null)
+            {
+                onLevelTimerStopRequested.OnEventRaised -= HandleLevelTimerStopRequested;
+            }
         }
 
         private void Update()
@@ -122,6 +144,10 @@ namespace Iterations.Core
                 LastRunWasNewBest = false;
                 PreviousBestTime = -1f;
                 HadPreviousBest = false;
+                OverallRunWasNewBest = false;
+                PreviousBestOverallTime = -1f;
+                onLevelScoreCalculated?.ClearLatestResult();
+                onOverallScoreCalculated?.ClearLatestResult();
 
                 DebugLog("Main Menu detected. Timer stopped.");
                 return;
@@ -137,7 +163,12 @@ namespace Iterations.Core
             LastRunWasNewBest = false;
             PreviousBestTime = -1f;
             HadPreviousBest = false;
+            OverallRunWasNewBest = false;
+            PreviousBestOverallTime = -1f;
             nextDebugTime = debugTimerInterval;
+
+            onLevelScoreCalculated?.ClearLatestResult();
+            onOverallScoreCalculated?.ClearLatestResult();
 
             string sceneName = SceneManager.GetActiveScene().name;
 
@@ -164,7 +195,14 @@ namespace Iterations.Core
             }
         }
 
+        // run whem the player wins a level
         public void StopLevelTimer()
+        {
+            int retries = GameManager.Instance != null ? GameManager.Instance.CurrentLevelRetries : 0;
+            StopLevelTimer(retries);
+        }
+
+        public void StopLevelTimer(int retries)
         {
             if (!isTiming)
             {
@@ -177,19 +215,9 @@ namespace Iterations.Core
             // Add only the successful run of this level
             totalSuccessfulRunTime += lastLevelTime;
 
-            if (lastLevelTimeText != null)
-            {
-                lastLevelTimeText.text = FormatTime(lastLevelTime);
-            }
-
             LastRunWasNewBest = false;
 
-
             string sceneName = SceneManager.GetActiveScene().name;
-
-            int retries = GameManager.Instance != null
-                ? GameManager.Instance.CurrentLevelRetries
-                : 0;
 
             Debug.Log(
                 $"[ScoreManager] TIMER STOPPED | " +
@@ -199,15 +227,59 @@ namespace Iterations.Core
             );
 
             SaveBestTimeIfBetter(sceneName, currentTime, retries);
+            onLevelScoreCalculated?.RaiseEvent(lastLevelTime, LastRunWasNewBest);
 
-            
-
-            float overallScore = GetOverallScore();
+            ScoreResultPayload overallPayload = EvaluateAndSaveOverallResult(sceneName);
+            onOverallScoreCalculated?.RaiseEvent(overallPayload);
 
             Debug.Log(
                 $"[ScoreManager] Overall Score: " +
-                $"{FormatTime(overallScore)}"
+                $"{FormatTime(overallPayload.TimeSeconds)} | NewBest: {overallPayload.IsNewBest}"
             );
+        }
+
+        private void MigrateLegacyOverallBestIfNeeded()
+        {
+            if (!PlayerPrefs.HasKey(BestOverallTimeKey) && HasCompletedAllLevels())
+            {
+                float existingOverall = GetOverallScore();
+                if (existingOverall >= 0f)
+                {
+                    PlayerPrefs.SetFloat(BestOverallTimeKey, existingOverall);
+                    PlayerPrefs.Save();
+                }
+            }
+        }
+
+        private ScoreResultPayload EvaluateAndSaveOverallResult(string sceneName)
+        {
+            OverallRunWasNewBest = false;
+            PreviousBestOverallTime = PlayerPrefs.HasKey(BestOverallTimeKey)
+                ? PlayerPrefs.GetFloat(BestOverallTimeKey)
+                : -1f;
+
+            if (!HasCompletedAllLevels())
+            {
+                return new ScoreResultPayload(totalSuccessfulRunTime, LastRunWasNewBest);
+            }
+
+            float overallScore = GetOverallScore();
+            int newOverallMs = Mathf.RoundToInt(overallScore * 1000f);
+            int prevOverallMs = PreviousBestOverallTime >= 0f
+                ? Mathf.RoundToInt(PreviousBestOverallTime * 1000f)
+                : -1;
+
+            bool isNewOverallBest = prevOverallMs < 0 || newOverallMs < prevOverallMs;
+            OverallRunWasNewBest = isNewOverallBest;
+
+            bool isFinalLevel = string.Equals(sceneName, finalLevelSceneName, System.StringComparison.Ordinal);
+            if (isNewOverallBest && isFinalLevel)
+            {
+                PlayerPrefs.SetFloat(BestOverallTimeKey, overallScore);
+                PlayerPrefs.Save();
+            }
+
+            return new ScoreResultPayload(overallScore, isNewOverallBest);
         }
 
         // Sum of retries from each completed level's best run.
@@ -426,6 +498,7 @@ namespace Iterations.Core
                 );
             }
 
+            PlayerPrefs.DeleteKey(BestOverallTimeKey);
             PlayerPrefs.Save();
 
             Debug.Log("All local scores reset!");
