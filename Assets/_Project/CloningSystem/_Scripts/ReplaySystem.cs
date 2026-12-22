@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using Unity.Netcode;
 using Unity.VisualScripting;
 using UnityEngine;
 
@@ -201,14 +200,7 @@ namespace Clone
                 {
                     if (_destroyOnComplete && _ghostObjs[i] != null)
                     {
-                        if (_ghostObjs[i].TryGetComponent<NetworkObject>(out NetworkObject networkObject))
-                        {
-                            networkObject.Despawn();
-                        }
-                        else
-                        {
-                            Object.Destroy(_ghostObjs[i]);
-                        }
+                        Object.Destroy(_ghostObjs[i]);
                     }
                 }
             }

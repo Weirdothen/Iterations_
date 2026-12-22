@@ -63,13 +63,5 @@ namespace KajoGames.CopyPaste.Analytics.Helpers
             };
             GameAnalyticsManager.Event(AnalyticsEventCategory.UI, "url_opened", urlLabel, null, fields);
         }
-
-        /// <summary>
-        /// Track multiplayer lobby and connection flows (e.g. host, join, connect_failed).
-        /// </summary>
-        public static void TrackMultiplayerFlow(string action, string details = "")
-        {
-            GameAnalyticsManager.Event(AnalyticsEventCategory.UI, "multiplayer_flow", action);
-        }
     }
 }

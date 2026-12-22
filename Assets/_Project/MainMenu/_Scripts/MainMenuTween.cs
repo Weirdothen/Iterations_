@@ -5,7 +5,6 @@ public class MainMenuTween : MonoBehaviour
 {
     [SerializeField] private RectTransform logo;
     [SerializeField] private RectTransform soloButton;
-    [SerializeField] private RectTransform multiplayerButton;
     [SerializeField] private RectTransform creditsButton;
     [SerializeField] private RectTransform settingsButton;
     [SerializeField] private RectTransform controlsButton;
@@ -22,12 +21,12 @@ public class MainMenuTween : MonoBehaviour
         // Save their normal positions
         Vector2 logoPos = logo.anchoredPosition;
         Vector2 soloPos = soloButton.anchoredPosition;
-        Vector2 multiplayerPos = multiplayerButton.anchoredPosition;
+        
 
         // Move them away first
         logo.anchoredPosition = logoPos + Vector2.up * 200f;
         soloButton.anchoredPosition = soloPos + Vector2.down * 100f;
-        multiplayerButton.anchoredPosition = multiplayerPos + Vector2.down * 100f;
+        
 
         // Animate logo into position
         logo.DOAnchorPos(logoPos, 0.7f)
@@ -43,10 +42,6 @@ public class MainMenuTween : MonoBehaviour
         // Animate main buttons
         soloButton.DOAnchorPos(soloPos, 0.6f)
             .SetDelay(0.3f)
-            .SetEase(Ease.OutBack);
-
-        multiplayerButton.DOAnchorPos(multiplayerPos, 0.6f)
-            .SetDelay(0.4f)
             .SetEase(Ease.OutBack);
 
         // Bottom buttons
