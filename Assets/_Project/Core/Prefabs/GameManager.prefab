@@ -107,6 +107,7 @@ GameObject:
   - component: {fileID: 8300000000000000091}
   - component: {fileID: 2510456865220636748}
   - component: {fileID: 1750163279420185173}
+  - component: {fileID: 6857837697591911905}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -423,6 +424,21 @@ MonoBehaviour:
   onWinTriggered: {fileID: 11400000, guid: b5de4e6e903c4f44e9709d73d03b082f, type: 2}
   fakeBestTime: 30
   showOnScreenButtons: 1
+--- !u!114 &6857837697591911905
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5155737921427519850}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0eb88f7ae0a03e4ca74bd56d0a845d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FloatingTextPool
+  textPrefab: {fileID: -8942868162175342007, guid: 6e3cfe169e95b1944bce0a23fe0b0cd9, type: 3}
+  defaultCapacity: 10
+  maxSize: 30
 --- !u!1 &8300000000000000092
 GameObject:
   m_ObjectHideFlags: 0
