@@ -272,17 +272,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bf5a62afb38bcfa47a2e69fcc9d9e895, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NearMissDetector
-  dodgeWords:
+  _dodgeWords:
   - CLOSE!
   - DODGE!
   - GRAZE!
-  dodgeSound: {fileID: 0}
-  textOffset: {x: 0, y: 1, z: 0}
-  enableSlowMotion: 0
-  slowMoTimeScale: 0.35
-  slowMoDuration: 0.08
-  cooldown: 0.5
-  debug: 1
+  _dodgeSound: {fileID: 0}
+  _textOffset: {x: 0, y: 1, z: 0}
+  _enableSlowMotion: 0
+  _slowMoTimeScale: 0.35
+  _slowMoDuration: 0.08
+  _cooldown: 0.5
+  _isDebug: 0
 --- !u!58 &7887653035054791316
 CircleCollider2D:
   m_ObjectHideFlags: 0
