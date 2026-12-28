@@ -60,8 +60,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c0daea524d84d6b4f99691afd9004f92, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NearMissSoundPlayer
-  _nearMissTriggeredChannel: {fileID: 0}
-  _dodgeSound: {fileID: 0}
+  _nearMissTriggeredChannel: {fileID: 11400000, guid: d5696c84f262f264791863ebed41e451, type: 2}
+  _dodgeSound: {fileID: 8300000, guid: 234590a7769cc0c4eb83567efb7878f0, type: 3}
 --- !u!1 &3156667046208085989
 GameObject:
   m_ObjectHideFlags: 0
