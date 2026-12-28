@@ -1,5 +1,6 @@
 using System.Collections;
 using Iterations.Core;
+using Iterations.Events;
 using Iterations.Player;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -11,8 +12,7 @@ namespace Iterations.CloningSystem
         [Header("Effects")]
         [FormerlySerializedAs("dodgeWords")]
         [SerializeField] private string[] _dodgeWords = { "CLOSE!", "DODGE!", "GRAZE!" };
-        [FormerlySerializedAs("dodgeSound")]
-        [SerializeField] private AudioClip _dodgeSound;
+        
         [FormerlySerializedAs("textOffset")]
         [SerializeField] private Vector3 _textOffset = new Vector3(0f, 1f, 0f);
 
@@ -33,14 +33,16 @@ namespace Iterations.CloningSystem
         [FormerlySerializedAs("debug")]
         [SerializeField] private bool _isDebug;
 
+        [SerializeField] private VoidEventChannelSO _nearMissTriggeredChannel;
+
+
         private float _lastTriggerTime;
-        private AudioSource _audioSource;
         private Coroutine _slowMoCoroutine;
         private float _defaultFixedDeltaTime;
 
+
         private void Start()
         {
-            _audioSource = GetComponent<AudioSource>();
             _defaultFixedDeltaTime = Time.fixedDeltaTime;
         }
 
@@ -66,26 +68,26 @@ namespace Iterations.CloningSystem
                 return;
             }
 
-            if (!_isDebug && GameManager.Instance.CurrentState != GameState.Playing)
+            if (!_isDebug)
             {
-                return;
+                if (GameManager.Instance.CurrentState != GameState.Playing)
+                {
+                    return;
+                }
             }
 
-            Debug.Log("work");
             TriggerNearMiss(other.transform.position);
             _lastTriggerTime = Time.time;
         }
 
         private void TriggerNearMiss(Vector3 playerPos)
         {
-            string word = _dodgeWords[Random.Range(0, _dodgeWords.Length)];
-            FloatingTextPool.Instance.Spawn(playerPos + _textOffset, word);
-
-            if (_dodgeSound != null && _audioSource != null)
+            if (FloatingTextPool.Instance != null)
             {
-                _audioSource.pitch = Random.Range(0.9f, 1.1f);
-                _audioSource.PlayOneShot(_dodgeSound);
+                string word = _dodgeWords[Random.Range(0, _dodgeWords.Length)];
+                FloatingTextPool.Instance.Spawn(playerPos + _textOffset, word);
             }
+
 
             if (_enableSlowMotion)
             {
@@ -96,6 +98,8 @@ namespace Iterations.CloningSystem
 
                 _slowMoCoroutine = StartCoroutine(DoSlowMotion());
             }
+
+            _nearMissTriggeredChannel.RaiseEvent();
         }
 
         private IEnumerator DoSlowMotion()

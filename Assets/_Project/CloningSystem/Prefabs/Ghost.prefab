@@ -276,13 +276,13 @@ MonoBehaviour:
   - CLOSE!
   - DODGE!
   - GRAZE!
-  _dodgeSound: {fileID: 0}
   _textOffset: {x: 0, y: 1, z: 0}
   _enableSlowMotion: 0
   _slowMoTimeScale: 0.35
   _slowMoDuration: 0.08
   _cooldown: 0.5
-  _isDebug: 1
+  _isDebug: 0
+  _nearMissTriggeredChannel: {fileID: 11400000, guid: d5696c84f262f264791863ebed41e451, type: 2}
 --- !u!58 &7887653035054791316
 CircleCollider2D:
   m_ObjectHideFlags: 0
