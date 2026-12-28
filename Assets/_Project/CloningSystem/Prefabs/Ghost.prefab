@@ -196,7 +196,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 5905681027756182028, guid: 37b6c8833af38864bb14eb8e02d6ab9e, type: 3}
-  m_Color: {r: 0.6132076, g: 0.5554957, b: 0.45412073, a: 1}
+  m_Color: {r: 0.4745098, g: 0.7607843, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -272,17 +272,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bf5a62afb38bcfa47a2e69fcc9d9e895, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NearMissDetector
-  dodgeWords:
+  _dodgeWords:
   - CLOSE!
   - DODGE!
   - GRAZE!
-  dodgeSound: {fileID: 0}
-  textOffset: {x: 0, y: 1, z: 0}
-  enableSlowMotion: 0
-  slowMoTimeScale: 0.35
-  slowMoDuration: 0.08
-  cooldown: 0.5
-  debug: 1
+  _dodgeSound: {fileID: 0}
+  _textOffset: {x: 0, y: 1, z: 0}
+  _enableSlowMotion: 0
+  _slowMoTimeScale: 0.35
+  _slowMoDuration: 0.08
+  _cooldown: 0.5
+  _isDebug: 1
 --- !u!58 &7887653035054791316
 CircleCollider2D:
   m_ObjectHideFlags: 0
